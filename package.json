@@ -1,0 +1,29 @@
+{
+  "name": "taf-carrier",
+  "version": "0.1.0",
+  "description": "A textmode web browser, as a TAF application",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22.5" },
+  "bin": { "carrier": "src/cli.js" },
+  "exports": {
+    ".": "./src/index.js",
+    "./browser": "./src/browser.js",
+    "./engine/*": "./src/engine/*.js"
+  },
+  "files": ["src"],
+  "scripts": {
+    "start": "node src/cli.js",
+    "web": "taf dev src/app.js --no-watch",
+    "build": "node scripts/build-jsx.js",
+    "test": "node scripts/build-jsx.js --check && node --test"
+  },
+  "dependencies": {
+    "@lowtolerance/taf": "git+https://github.com/lowtolerance/TAF.git#fe1bf97a4618898ee10a2fe8b8a9a80b69aa7385"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "ws": "8.23.4"
+  }
+}
