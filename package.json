@@ -20,7 +20,7 @@
     "test": "node scripts/build-jsx.js --check && node --test"
   },
   "dependencies": {
-    "@lowtolerance/taf": "git+https://github.com/lowtolerance/TAF.git#fe1bf97a4618898ee10a2fe8b8a9a80b69aa7385"
+    "@lowtolerance/taf": "git+https://github.com/lowtolerance/TAF.git#3cbf466cb34d9e9bc79f9027041fffd4583a2c37"
   },
   "devDependencies": {
     "typescript": "5.9.3",
