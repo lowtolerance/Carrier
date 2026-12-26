@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHosted,requestPolicy} from '../src/hosted.js';
+import {createBrowser} from '../src/browser.js';
+
+test('hosted policy applies to every hop and exhausts its request budget',()=>{
+  const check = requestPolicy(), site = new URL('https://example.org');
+  check(site,'GET');
+  for (const url of ['http://example.org','https://example.org:8443','https://user@example.org'])
+    assert.throws(()=>check(new URL(url),'GET'),/not allowed/);
+  assert.throws(()=>check(site,'POST'),/not allowed/);
+  for (let n=1;n<300;n++) check(site,'GET');
+  assert.throws(()=>check(site,'GET'),/Session limit/);
+});
+
+test('hosted sessions have separate state and scripts stay off',async t=>{
+  const one = createHosted({classic:true}), two = createHosted();
+  const web = one.services.web;
+  const a = createBrowser(web), b = createBrowser(two.services.web);
+  t.after(()=>{a.close();b.close();one.close();two.close();});
+  assert.equal(web.encoding,'cp437');
+  assert.equal(web.blocks,'half');
+  assert.notEqual(web.net,two.services.web.net);
+  await a.newTab('about:home');
+  assert.equal(b.tabs.length,0);
+  await a.toggleScripts();
+  assert.equal(a.scripts,false);
+  for (const url of ['http://example.org','file:///tmp','gopher://example.org','https://127.0.0.1','https://[::1]'])
+    await assert.rejects(web.net.load(url),/not allowed/);
+  await assert.rejects(web.net.load('https://example.org',{method:'POST'}),/not allowed/);
+});

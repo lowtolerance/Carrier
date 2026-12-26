@@ -123,7 +123,7 @@ function explain(error,url) {
  * options.schemes        {name: async (url,{signal}) => ({type,body})}. A host can
  *                        serve its own pages, such as nightline://boards
  */
-export function createNet({allowPrivate = false,schemes = {},maxBytes = 8*1024*1024,timeoutMs = 20000,agentName = 'Carrier/0.1 (textmode; TAF)',cookies = createCookies(),language = 'en'} = {}) {
+export function createNet({beforeRequest,allowPrivate = false,schemes = {},maxBytes = 8*1024*1024,timeoutMs = 20000,agentName = 'Carrier/0.1 (textmode; TAF)',cookies = createCookies(),language = 'en'} = {}) {
   const agents = {'http:':new http.Agent({keepAlive:true,maxSockets:6,timeout:15000}),'https:':new https.Agent({keepAlive:true,maxSockets:6,timeout:15000})};
   const certificates = new Map();
   const permitted = address=>allowPrivate || isPublicAddress(address);
@@ -173,6 +173,7 @@ export function createNet({allowPrivate = false,schemes = {},maxBytes = 8*1024*1
     let url = first;
     const page = from ?? first;
     for (let hop = 0; hop <= 10; hop++) {
+      beforeRequest?.(url,method);
       checkHost(url);
       // Cookies belong to the page a person opened, wherever it redirects.
       const own = credentials && (top || sameSite(url,page)), headers = {
