@@ -70,7 +70,7 @@ export function createBrowser(options = {}) {
   const engines = createEngines({kind:options.engine,memory:options.scriptLimits?.memory});
   const tabs = [], visited = [];
   const stores = {local:new Map(),session:new Map()};
-  let scripts = options.scripts ?? true;
+  let scripts = options.lockScripts ? false : options.scripts ?? true;
   if (scripts) engines.warm();
   let current = 0, serial = 0, closed = false, pictures = options.pictures ?? true, mode = 'page', notice = '';
   let bookmarks = [];
@@ -631,6 +631,7 @@ export function createBrowser(options = {}) {
       say(pictures ? 'Pictures are on.' : 'Pictures are off.');
     },
     toggleScripts() {
+      if (options.lockScripts) return say('Page scripts are disabled by the host.');
       scripts = !scripts;
       say(scripts ? 'Scripts are on.' : 'Scripts are off.');
       const p = entry();
