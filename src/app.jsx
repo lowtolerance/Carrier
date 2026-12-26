@@ -1,6 +1,7 @@
 import {runView} from '@lowtolerance/taf'
 import {Screen,BOLD,rgb} from '@lowtolerance/taf/term/screen'
 import {truncate,strWidth} from '@lowtolerance/taf/term/width'
+import {articleCopy} from './article.js'
 import {createBrowser,findText} from './browser.js'
 import {paintPage,selectOptions} from './engine/layout.js'
 import {textContent} from './engine/html.js'
@@ -140,7 +141,20 @@ export default async function carrier(ui) {
   }
 
   function leave() { ctx.exit() }
+  let offering = false
+  async function offer() {
+    if (offering) return
+    const copy = articleCopy(browser)
+    if (!copy) return browser.say('Use a complete HTML page with up to 32k of prose.')
+    offering = true
+    try {
+      if ((await web.offerArticle(copy))?.ok) return leave()
+    } catch { /* Keep this tab on transfer failure. */ }
+    finally { offering = false }
+    browser.say('Reader unavailable. Nothing saved.')
+  }
   const commands = {
+    ...(web.offerArticle ? {e:() => void offer()} : {}),
     ' ':() => scroll(size().h-2), b:() => scroll(2-size().h), f:label, g:() => { draft = ''; ctx.focus('address') }, r:() => void browser.reload(), h:() => void browser.open(web.home ?? 'about:home'),
     t:() => void browser.newTab(), w:() => { if (!browser.closeTab()) leave() }, '[':() => browser.select(browser.index-1), ']':() => browser.select(browser.index+1), o:() => activate(focused(),true),
     '+':() => void browser.move(1), '=':() => void browser.move(1), '/':() => { finding = '' }, n:() => nextMatch(1), p:() => nextMatch(-1), d:() => browser.bookmark(), l:() => void browser.open('about:bookmarks'), y:() => void browser.open('about:history'),
@@ -267,7 +281,7 @@ export default async function carrier(ui) {
     foot = fit(foot,w,1)
     foot.clear({bg:ink.bar,fg:ink.text})
     const laid = p?.laid, view = size().h, tags = [p?.cut || laid?.truncated ? 'cut short' : '',browser.mode === 'reader' ? 'reader' : browser.mode === 'plain' ? 'plain' : '',browser.fast ? 'fast' : '',
-      laid && laid.height > view ? Math.round(100*p.scroll/(laid.height-view))+'%' : '','? keys'].filter(Boolean).join('  ')
+      laid && laid.height > view ? Math.round(100*p.scroll/(laid.height-view))+'%' : '',web.offerArticle ? 'E exit to Reader' : '','? keys'].filter(Boolean).join('  ')
     const room = w-tags.length-3
     let x = 1
     if (load) {

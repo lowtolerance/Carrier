@@ -29,3 +29,13 @@ test('hosted sessions have separate state and scripts stay off',async t=>{
     await assert.rejects(web.net.load(url),/not allowed/);
   await assert.rejects(web.net.load('https://example.org',{method:'POST'}),/not allowed/);
 });
+
+test('no implicit article grant and no export of internal pages',async t=>{
+  const {articleCopy} = await import('../src/article.js');
+  const one = createHosted({transfer:()=>assert.fail()}), b = createBrowser(one.services.web);
+  t.after(()=>{b.close();one.close();});
+  assert.equal(one.services.web.offerArticle,undefined);
+  await b.newTab('about:home');
+  b.layout(80,25);
+  assert.equal(articleCopy(b),undefined);
+});

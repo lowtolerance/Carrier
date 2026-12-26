@@ -12,7 +12,7 @@ export function requestPolicy() {
   };
 }
 
-export function createHosted({classic = false} = {}) {
+export function createHosted({classic = false, input, transfer} = {}) {
   const beforeRequest = requestPolicy();
   const client = createNet({beforeRequest,allowPrivate:false});
   let active = 0;
@@ -31,6 +31,8 @@ export function createHosted({classic = false} = {}) {
     }
   };
   return {app:carrier, close:()=>client.close(), services:{web:{
+    ...(input?.articleCopy === 1 && typeof transfer === 'function' ?
+      {offerArticle:copy=>transfer('article',copy)} : {}),
     net, lockScripts:true, allowFast:false, pictures:false,
     encoding:classic?'cp437':'utf8', blocks:classic?'half':'quadrant',
     start:[
