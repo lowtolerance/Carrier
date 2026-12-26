@@ -111,3 +111,16 @@ The files in `src/engine` know nothing about the browser's screen. Import one as
 `src/app.jsx` is the interface, `src/browser.js` is tabs, history and forms, and `src/engine` does the rest. After editing `src/app.jsx`, run `npm run build`. Run `npm test` before you commit.
 
 MIT licensed. `src/engine/vendor` holds [QuickJS](src/engine/vendor/README.md), also MIT.
+
+### Optional private article handoff
+
+A trusted host may pass `input: { articleCopy: 1 }` and a `transfer` function to
+`createHosted`. Press **E** in normal page view to offer a copy and exit to
+Reader. The only call is `transfer('article', {type:'text/plain', text})`.
+Only an `{ok:true}` receipt exits. A refusal leaves the tab in place.
+
+The offer contains up to 32,000 characters of styled HTML prose from the
+already loaded page, with no new request, page address, link targets, form
+controls or request metadata. Visible prose can itself be sensitive. The
+host must validate the copy, check current access and ask before saving it
+to a private collection. No grant is enabled by default.

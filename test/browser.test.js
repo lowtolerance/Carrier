@@ -216,3 +216,32 @@ test('Gopher menus become pages',async t=>{
   await b.click('Read me');
   await b.see(/plain & simple/);
 });
+
+test('hosted E offers cached prose only and exits on acceptance',async t=>{
+  const {createHosted} = await import('../src/hosted.js');
+  const calls = [];
+  const instance = createHosted({classic:true,input:{articleCopy:1},transfer:async (...args)=>{
+    calls.push(args);
+    return {ok:calls.length === 2};
+  }});
+  t.after(()=>instance.close());
+  const web = instance.services.web;
+  let requests = 0;
+  web.home = 'https://example.org/?key=secret';
+  web.net = {load:async url=>{
+    requests++;
+    return {url:new URL(url),type:'text/html',headers:{},status:200,data:Buffer.from(
+      '<title>secret</title><nav>secret</nav><article><h1>Report</h1><p>Plain <a href="?key=secret">link</a>.'+
+      '<span hidden>secret</span><span style="display:none">secret</span></p><script>secret</script>'+
+      '<form><p>secret</p><input value="secret"></form><p>https://example.org/?x=secret</p></article>')};
+  }};
+  const b = open(t,web);
+  await b.see(/Plain link/);
+  b.key('e');
+  await b.see(/Nothing saved/);
+  b.key('E');
+  await b.done;
+  assert.equal(requests,1);
+  assert.equal(calls.length,2);
+  for (const args of calls) assert.deepEqual(args,['article',{type:'text/plain',text:'Report\n\nPlain link.\n\n[link]'}]);
+});
