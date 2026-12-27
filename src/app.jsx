@@ -12,7 +12,7 @@ import {textContent} from './engine/html.js'
 const ink = {bar:rgb(19,38,56),deep:rgb(9,20,34),text:rgb(218,232,246),faint:rgb(141,166,191),
   amber:rgb(255,191,105),teal:rgb(89,226,206),field:rgb(31,55,76),mark:rgb(255,232,147)}
 const theme = {base:{fg:ink.text,bg:ink.deep},field:{fg:ink.text,bg:ink.field},button:{fg:ink.teal,bg:ink.deep},
-  focus:{fg:ink.deep,bg:ink.teal},placeholder:{fg:ink.faint},box:{fg:ink.teal,bg:ink.bar},
+  focus:{fg:ink.deep,bg:ink.teal},placeholder:{},box:{fg:ink.teal,bg:ink.bar},
   title:{fg:ink.teal,at:BOLD},selected:{fg:ink.deep,bg:ink.amber}}
 const LETTERS = 'asdfghjklqwertyuiopzxcvbnm'
 const TYPED = new Set(['text','search','email','url','tel','password','number','date','time','datetime-local','month','week','color','textarea'])
@@ -113,7 +113,9 @@ export default async function carrier(ui) {
     } else if (type === 'reset') p.fields.clear()
     else if (TYPED.has(type)) {
       show(target.rects[0].y,target.rects[0].h)
-      edit = {page:p,live,kind:type === 'textarea' ? 'area' : 'line',node,rect:target.rects[0],secret:type === 'password',limit:Math.max(0,parseInt(node.attrs.maxlength)) || undefined,
+      const limit = parseInt(node.attrs.maxlength)
+      edit = {page:p,live,kind:type === 'textarea' ? 'area' : 'line',node,rect:target.rects[0],secret:type === 'password',
+        limit:Number.isSafeInteger(limit) && limit >= 0 ? limit : undefined,
         value:state.value ?? (type === 'textarea' ? textContent(node) : node.attrs.value ?? '')}
       return
     } else if (type === 'file') return browser.say('Uploading files is not supported yet.')
@@ -263,15 +265,17 @@ export default async function carrier(ui) {
       e.preventDefault()
       panel.selected = Math.max(0,Math.min(filtered.length-1,selected+step))
     }
-    const guide = item?.link ? resolve(item.href) : name === 'Actions' ? 'Enter runs  /  Esc closes' : 'Enter jumps  /  Esc closes'
-    return <Dialog id="panel" title={name+'  '+(item ? selected+1 : 0)+'/'+filtered.length} onDismiss={()=>{ panel=undefined }}
+    const close = ()=>{ panel=undefined }
+    const guide = item?.link ? resolve(item.href) : (name === 'Actions' ? 'Enter runs' : 'Enter jumps')+(w>=38 ? '  /  Esc closes' : '')
+    return <Dialog id="panel" title={name+'  '+(item ? selected+1 : 0)+'/'+filtered.length} onDismiss={close}
       w={w} h={h} bg={ink.bar} onKeyCapture={move}>
       <input id="filter" w={w-2} h={1} textProfile={profile} accessibleLabel={'Filter '+name} value={query} maxLength={80}
         placeholder="Type to filter" focusStyle={{fg:ink.deep,bg:ink.teal}} onChange={e=>filterPanel(e.value)} onActivate={()=>choose(item)} />
       {filtered.length ? <menu id="results" accessibleLabel={name} y={1} w={w-2} h={rows} items={filtered} selected={selected}
         fg={ink.text} bg={ink.bar} onChange={e=>{ panel.selected=e.value }} onActivate={e=>choose(filtered[e.value])} />
         : <text y={1} w={w-2} fg={ink.faint} bg={ink.bar}>No matches</text>}
-      <text y={h-3} w={w-2} fg={ink.teal} bg={ink.field}>{truncate(singleLine(guide),w-2)}</text>
+      <text y={h-3} w={w-11} fg={ink.teal} bg={ink.field}>{truncate(singleLine(guide),w-11)}</text>
+      <button id="dismiss" x={w-11} y={h-3} w={9} onActivate={close}>Close</button>
     </Dialog>
   }
 
@@ -365,7 +369,7 @@ export default async function carrier(ui) {
     body = fit(body,w+1,h)
     const p = page(), laid = p && browser.layout(w,h)
     if (playing && (playing.page !== p || !browser.running)) playing = undefined
-    if (edit && (edit.page !== p || (laid && edit.live && !focusedOn(edit.node)))) edit = undefined
+    if (edit && edit.page !== p) edit = undefined
     if (!laid) { body.clear({bg:ink.deep}); return }
     if (edit) {
       const target = focusedOn(edit.node)

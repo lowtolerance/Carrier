@@ -84,6 +84,18 @@ test('buttons and compact status controls use the same actions without losing pa
   assert.match(compact.text,/Page index/);
 });
 
+test('a focused filter inherits its high-contrast colors and the dialog has a touch exit',async ()=>{
+  for (const key of ['a','.']) {
+    const menu = await show([key],{cols:24,rows:6});
+    const [x,y] = point(menu,'Type to filter');
+    const i = y*menu.cols+x;
+    assert.equal(menu.frame.fg[i+1],0x1091422);
+    assert.equal(menu.frame.bg[i+1],0x159e2ce);
+    const result = await show([key,{tap:point(menu,'[ Close ]')},'end'],{cols:24,rows:6});
+    assert.match(result.text,/End of report/);
+  }
+});
+
 test('hosted Actions omit unavailable commands, including Reader when ungranted',async t=>{
   const host = createHosted({display:{pointer:true,drag:false}});
   t.after(()=>host.close());
