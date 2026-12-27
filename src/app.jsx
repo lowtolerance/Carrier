@@ -24,6 +24,17 @@ export default async function carrier(ui) {
   const profile = {encoding:web.encoding ?? 'utf8',width:'grapheme'}
   let redraw = () => {}, ctx, body = new Screen(1,1), bar = new Screen(1,1), strip = new Screen(1,1), foot = new Screen(1,1)
   let draft, edit, playing, finding, matches = [], match = -1, matchedOn, hints, ticker, beat = 0
+  // Loading is decorative. Completion and key input invalidate independently.
+  function loadingPulse() {
+    const current=ui.capabilities
+    const fps=Math.min(current?.maxFPS ?? 60,web.maxFPS ?? 60)
+    if (!browser.loading || web.reducedMotion || current?.plain || current?.reducedMotion || !fps) {
+      clearTimeout(ticker)
+      ticker=undefined
+    } else if (!ticker) {
+      ticker=setTimeout(()=>{ticker=undefined;beat++;redraw()},Math.max(120,Math.ceil(1000/fps)))
+    }
+  }
   const browser = createBrowser({...web,preferences:ui.services.preferences,onChange:() => redraw()})
 
   const page = () => browser.page
@@ -339,8 +350,7 @@ export default async function carrier(ui) {
     return await runView(ui,context => {
       ctx = context
       redraw = context.invalidate
-      if (browser.loading && !ticker) ticker = setInterval(() => { beat++; redraw() },120)
-      else if (!browser.loading && ticker) { clearInterval(ticker); ticker = undefined }
+      loadingPulse()
       const {w,h} = size()
       if (ui.cols < 24 || ui.rows < 6) return <text>Make the window at least 24 by 6. Ctrl+C quits.</text>
       drawBody(w,h)
@@ -367,9 +377,9 @@ export default async function carrier(ui) {
         </row> : null}
         {edit ? <Editor /> : null}
       </>
-    },{pointer:true,initialFocus:'page',theme,motion:{mode:'off'}})
+    },{pointer:caps?.pointer!==false && web.pointer!==false,initialFocus:'page',theme,motion:{mode:'off'}})
   } finally {
-    clearInterval(ticker)
+    clearTimeout(ticker)
     browser.close()
   }
 }
