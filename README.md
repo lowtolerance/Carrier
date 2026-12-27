@@ -151,3 +151,13 @@ Use `npm start -- --detect` to negotiate once on a local terminal. The default s
 A hosted caller can pass `display: {encoding, color, pointer, drag, reducedMotion, maxFPS}` to `createHosted`. Drag requires both a supporting session and an explicit hosted drag hint. Hosted pictures start off and `I` can enable them under the existing HTTPS rules. Turning pictures off cancels queued and in-flight image requests across tabs. Display hints cannot grant network, storage, download, script or article-transfer permissions.
 
 The offline tests use TAF's capture harness and in-memory transports, including simulated Kitty and Sixel replies. They check resulting protocol bytes, cell and plain output, navigation, modal focus, resize, form editing, touch and teardown. Physical terminal compatibility still needs a check on the intended client.
+
+### Opening a view from a host
+
+Pass a canonical path in `services.destination` or in the isolated
+`createHosted({input:{destination}})` handoff. Both keyboard and web callers
+can open `/carrier/directory`, `/carrier/help`, `/carrier/history` or
+`/carrier/bookmarks`. A missing destination preserves normal startup. Unknown
+links open the local directory. Links never specify an external URL, enable
+scripts, edit bookmarks or grant article transfer. Hosted history and bookmarks
+are local to the new session.

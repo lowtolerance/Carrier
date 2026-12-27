@@ -61,3 +61,15 @@ export function tabLayout(width,count,active) {
     if (n >= 0 && n < visible) return first+n
   }}
 }
+
+// Resolve only internal, read-only views. Never interpret a destination as an
+// address, search query or about: action (including bookmark removal).
+export function carrierStart(destination, fallback) {
+  if (destination === undefined) return fallback
+  switch (destination) {
+    case '/carrier/help': return 'about:help'
+    case '/carrier/history': return 'about:history'
+    case '/carrier/bookmarks': return 'about:bookmarks'
+    default: return 'about:home' // /carrier, /carrier/directory or unavailable
+  }
+}

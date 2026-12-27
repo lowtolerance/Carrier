@@ -12,7 +12,7 @@ export function requestPolicy() {
   };
 }
 
-export function createHosted({classic = false, display, input, transfer} = {}) {
+export function createHosted({classic = false, display, input, destination = input?.destination, transfer} = {}) {
   // A display handoff cannot grant network, script, storage or download rights.
   const cp437 = classic || display?.encoding === 'cp437';
   const beforeRequest = requestPolicy();
@@ -32,7 +32,7 @@ export function createHosted({classic = false, display, input, transfer} = {}) {
       } finally { active--; }
     }
   };
-  return {app:carrier, close:()=>client.close(), services:{web:{
+  return {app:carrier, close:()=>client.close(), services:{...(destination !== undefined ? {destination} : {}),web:{
     ...(input?.articleCopy === 1 && typeof transfer === 'function' ?
       {offerArticle:copy=>transfer('article',copy)} : {}),
     reducedMotion:display?.reducedMotion===true,
