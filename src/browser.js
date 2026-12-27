@@ -203,7 +203,8 @@ export function createBrowser(options = {}) {
     if (!pictures || page.art || page.imagesFor === page.doc) return;
     page.imagesFor = page.doc;
     // Scripts add pictures later. They join the same queue.
-    const queue = page.queue ??= [], signal = page.life.signal;
+    const batch = page.imageBatch ??= {queue:[],running:0,controller:new AbortController()};
+    const {queue} = batch, signal = AbortSignal.any([page.life.signal,batch.controller.signal]);
     walk(page.doc.body,n=>{
       if (n.style?.hidden || n.tag === 'svg') return false;
       if (n.tag !== 'img') return;
@@ -218,19 +219,19 @@ export function createBrowser(options = {}) {
     async function pull() {
       for (;;) {
         const next = queue.shift();
-        if (!next || signal.aborted) { page.pulling--; return; }
+        if (!next || signal.aborted) { batch.running--; return; }
         const [url,image] = next;
         try {
           if ((page.weight ??= 0) > 32e6) throw new Error('Enough pictures');
           const data = page.given?.[url.href] ?? await net.load(url,{signal,accept:'image/png,image/jpeg,image/gif;q=0.9,*/*;q=0.1',from:new URL(page.url),limit:8e6}).then(r=>{ if (r.status >= 400) throw new Error('No picture'); return r.data; });
+          if (signal.aborted) continue;
           page.weight += data.length;
           Object.assign(image,await decoder.decode(data,400),{pending:false});
         } catch (error) { image.pending = false; image.error = error.message; }
         if (!signal.aborted) freshen(page);
       }
     }
-    page.pulling ??= 0;
-    while (page.pulling < 4 && queue.length > 0) { page.pulling++; pull(); }
+    while (batch.running < 4 && queue.length > 0 && !signal.aborted) { batch.running++; pull(); }
   }
 
   // ---- scripts ------------------------------------------------------------------
@@ -350,7 +351,7 @@ export function createBrowser(options = {}) {
     const what = url.slice(6).split(/[?#]/)[0], query = new URLSearchParams(url.split('?')[1]?.split('#')[0]);
     switch (what) {
       case 'home': return pages.home({bookmarks,start});
-      case 'help': return pages.help();
+      case 'help': return pages.help({hosted:!!options.hosted,articleCopy:!!options.offerArticle});
       case 'history': return pages.list('History',[...visited].reverse(),'Nothing yet. This list is only kept while the browser is open.');
       case 'bookmarks': {
         const n = parseInt(query.get('remove'));
@@ -506,21 +507,23 @@ export function createBrowser(options = {}) {
 
   // Scripts change a page far more often than its styles.
   function parsed(p,text,media) {
-    const key = media.width+'|'+text;
+    const key = media.width+'x'+media.height+'|'+text;
     p.cssKnown ??= new Map();
     if (!p.cssKnown.has(key)) { if (p.cssKnown.size > 60) p.cssKnown.clear(); p.cssKnown.set(key,parseCSS(text,media)); }
     return p.cssKnown.get(key);
   }
   function arrange(p,width,height) {
-    if (p.art) { p.laid = p.art; return p.art; }
-    const key = [width,p.version,mode,pictures].join();
-    if (p.laidKey !== key) {
+    const geometry = width+'x'+height;
+    const key = [geometry,p.version,mode,pictures].join();
+    if (p.art) p.laid = p.art;
+    else if (p.laidKey !== key) {
       const old = p.laid, media = env(width,height), author = mode === 'page' || p.internal;
-      const styleKey = [width,author].join();
+      const styleKey = [geometry,author].join();
       if (p.styleKey !== styleKey) {
-        if (p.parsedFor !== width) { p.parsed = p.sheets.map(s=>s.scope === undefined ? parsed(p,s.text,media) : {...parsed(p,s.text,media),scope:s.scope}); p.parsedFor = width; }
+        if (p.parsedFor !== geometry) { p.parsed = p.sheets.map(s=>s.scope === undefined ? parsed(p,s.text,media) : {...parsed(p,s.text,media),scope:s.scope}); p.parsedFor = geometry; }
         computeStyles(p.doc,p.parsed,media,{author,scripted:!!p.scripted});
         p.styleKey = styleKey;
+        p.imagesFor = undefined;
       }
       const resolve = src=>part(src,p.base,p)?.href;
       // Remember which block was at the top, so a new layout stays put.
@@ -626,8 +629,15 @@ export function createBrowser(options = {}) {
     cycleMode(next) { mode = mode === next ? 'page' : next; const p = entry(); if (p) { p.version++; p.scroll = 0; } change(); },
     togglePictures() {
       pictures = !pictures;
-      const p = entry();
-      if (p) { p.version++; if (!pictures) { p.imagesFor = undefined; p.images = new Map(); p.queue = []; } }
+      // This is a browser-wide preference. A hidden tab or a history entry
+      // must neither fetch queued pictures nor revive them on the next visit.
+      if (!pictures) for (const t of tabs) for (const p of t.history) if (p.images?.size) {
+        p.imageBatch?.controller.abort();
+        p.imageBatch = p.imagesFor = undefined;
+        p.images.clear();
+        if (p.laid?.pictures) p.laid.pictures = [];
+        p.version++;
+      }
       say(pictures ? 'Pictures are on.' : 'Pictures are off.');
     },
     toggleScripts() {

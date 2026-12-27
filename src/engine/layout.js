@@ -131,7 +131,7 @@ export function layoutPage(doc,options) {
   const late = performance.now()+(options.budgetMs ?? 1500);
   let ticks = 0;
   const spent = ()=>{ if (!sheet.full && (++ticks&63) === 0 && performance.now() > late) sheet.full = true; return sheet.full; };
-  const sheet = new Sheet(width), canvases = [], targets = [], anchors = new Map(), marks = [];
+  const sheet = new Sheet(width), canvases = [], pictures = [], targets = [], anchors = new Map(), marks = [];
   const sizes = new Map(), kinds = new Map(), linkIds = new Map();
   let nested = 0;
 
@@ -313,6 +313,7 @@ export function layoutPage(doc,options) {
         } else {
           const spot = {id:node.id,x,y,cw,ch,under:under ?? theme.paper,link,width:image.width,height:image.height};
           if (drawn) canvases.push(spot);
+          else if (x < MAX_COLS && y < MAX_ROWS) pictures.push({...spot,image,alt:alt.slice(0,256)});
           stamp((...v)=>sheet.put(...v),spot,image,blocks,shape);
         }
         touch(link,x,y,cw,ch);
@@ -1107,7 +1108,8 @@ export function layoutPage(doc,options) {
   // Links with nothing visible in them cannot be selected.
   const live = targets.map((t,i)=>({...t,id:i+1})).filter(t=>t.rects.length && !(t.kind === 'link' && /^\s*javascript:/i.test(t.href)));
   live.sort((a,b)=>a.rects[0].y-b.rects[0].y || a.rects[0].x-b.rects[0].x);
-  return {canvases,shape,rows:sheet.rows,width:Math.max(width,sheet.cols),height:sheet.rows.length,targets:live,anchors,marks,background:ground,color:text0,truncated:sheet.full};
+  pictures.sort((a,b)=>a.y-b.y || a.x-b.x);
+  return {canvases,pictures,shape,rows:sheet.rows,width:Math.max(width,sheet.cols),height:sheet.rows.length,targets:live,anchors,marks,background:ground,color:text0,truncated:sheet.full};
 }
 
 export function selectOptions(node) {

@@ -217,7 +217,11 @@ test('a running page cannot take over the browser',async t=>{
   const called = [];
   const {b,see} = await browse(t,base+'/',{schemes:{async board(u) { called.push(u.href); return {body:'x'}; }}});
   await see(/trap/);
-  await new Promise(r=>setTimeout(r,400));
+  // Static HTML can paint before the sealed worker has started. Observe its
+  // published title instead of assuming it can start within 400 ms on CI.
+  const initial = base+'/', deadline = Date.now()+6000;
+  while (b.page.title === initial && Date.now() < deadline)
+    await new Promise(r=>setTimeout(r,15));
   assert.equal(b.tabs.length,1);
   assert.equal(b.page.title,'SecurityError');
   assert.ok(!seen.some(s=>s.url === '/popup'));
