@@ -12,7 +12,9 @@ export function requestPolicy() {
   };
 }
 
-export function createHosted({classic = false, input, transfer} = {}) {
+export function createHosted({classic = false, display, input, transfer} = {}) {
+  // A display handoff cannot grant network, script, storage or download rights.
+  const cp437 = classic || display?.encoding === 'cp437';
   const beforeRequest = requestPolicy();
   const client = createNet({beforeRequest,allowPrivate:false});
   let active = 0;
@@ -34,7 +36,7 @@ export function createHosted({classic = false, input, transfer} = {}) {
     ...(input?.articleCopy === 1 && typeof transfer === 'function' ?
       {offerArticle:copy=>transfer('article',copy)} : {}),
     net, lockScripts:true, allowFast:false, pictures:false,
-    encoding:classic?'cp437':'utf8', blocks:classic?'half':'quadrant',
+    encoding:cp437?'cp437':'utf8', blocks:cp437 || display?.color===16?'half':'quadrant',
     start:[
       ['Nightline / HTTPS only',[
         ['https://text.npr.org/','News in text'],

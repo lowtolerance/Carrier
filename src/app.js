@@ -17,7 +17,10 @@ const TYPED = new Set(['text', 'search', 'email', 'url', 'tel', 'password', 'num
  * blocks, net} and services.preferences to keep bookmarks.
  */
 export default async function carrier(ui) {
-    const web = ui.services.web ?? {}, glyphs = web.encoding === 'cp437' ? { reload: 'R', home: '^', on: '*', off: '-' } : { reload: '↻', home: '⌂', on: '★', off: '☆' };
+    const supplied = ui.services.web ?? {}, caps = ui.capabilities;
+    const encoding = caps?.encoding === 'cp437' ? 'cp437' : supplied.encoding ?? caps?.encoding ?? 'utf8';
+    const blocks = encoding === 'cp437' || caps?.color === 16 ? 'half' : supplied.blocks;
+    const web = { ...supplied, encoding, blocks }, glyphs = web.encoding === 'cp437' ? { reload: 'R', home: '^', on: '*', off: '-' } : { reload: '↻', home: '⌂', on: '★', off: '☆' };
     const profile = { encoding: web.encoding ?? 'utf8', width: 'grapheme' };
     let redraw = () => { }, ctx, body = new Screen(1, 1), bar = new Screen(1, 1), strip = new Screen(1, 1), foot = new Screen(1, 1);
     let draft, edit, playing, finding, matches = [], match = -1, matchedOn, hints, ticker, beat = 0;

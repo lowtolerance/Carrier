@@ -39,3 +39,16 @@ test('no implicit article grant and no export of internal pages',async t=>{
   b.layout(80,25);
   assert.equal(articleCopy(b),undefined);
 });
+
+test('W10.9 display facts limit glyphs independently of network permission',t=>{
+  for (const [encoding,color,blocks] of [['cp437',256,'half'],['utf8',16,'half'],['utf8','truecolor','quadrant']]) {
+    const c=createHosted({display:{encoding,color,allowPrivate:true,pictures:true,allowFast:true}});
+    t.after(()=>c.close());
+    const web=c.services.web;
+    assert.equal(web.encoding,encoding);
+    assert.equal(web.blocks,blocks);
+    assert.equal(web.allowFast,false);
+    assert.equal(web.pictures,false);
+    assert.equal(web.allowPrivate,undefined);
+  }
+});
