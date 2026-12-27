@@ -35,6 +35,9 @@ export function createHosted({classic = false, display, input, transfer} = {}) {
   return {app:carrier, close:()=>client.close(), services:{web:{
     ...(input?.articleCopy === 1 && typeof transfer === 'function' ?
       {offerArticle:copy=>transfer('article',copy)} : {}),
+    reducedMotion:display?.reducedMotion===true,
+    pointer:display?.pointer!==false,
+    ...(Number.isInteger(display?.maxFPS) && display.maxFPS>=0 && display.maxFPS<=60 ? {maxFPS:display.maxFPS} : {}),
     net, lockScripts:true, allowFast:false, pictures:false,
     encoding:cp437?'cp437':'utf8', blocks:cp437 || display?.color===16?'half':'quadrant',
     start:[

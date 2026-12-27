@@ -52,3 +52,15 @@ test('W10.9 display facts limit glyphs independently of network permission',t=>{
     assert.equal(web.allowPrivate,undefined);
   }
 });
+
+test('hosted rendering hints can restrict motion and pointer without changing network rights',t=>{
+  const a=createHosted({display:{pointer:false,maxFPS:1,reducedMotion:true,allowPrivate:true}})
+  const b=createHosted({display:{maxFPS:-1}})
+  t.after(()=>{a.close();b.close()})
+  assert.equal(a.services.web.pointer,false)
+  assert.equal(a.services.web.maxFPS,1)
+  assert.equal(a.services.web.reducedMotion,true)
+  assert.equal(a.services.web.allowPrivate,undefined)
+  assert.equal(b.services.web.maxFPS,undefined)
+  assert.equal(b.services.web.reducedMotion,false)
+})
