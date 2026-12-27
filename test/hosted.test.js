@@ -64,3 +64,26 @@ test('hosted rendering hints can restrict motion and pointer without changing ne
   assert.equal(b.services.web.maxFPS,undefined)
   assert.equal(b.services.web.reducedMotion,false)
 })
+
+test('linked Carrier views stay inside the caller session and never fetch', async t=>{
+  const {carrierStart} = await import('../src/navigation.js');
+  assert.equal(carrierStart(undefined,'about:blank'),'about:blank');
+  for (const classic of [true,false]) {
+    for (const [path,view] of [
+      ['/carrier','home'], ['/carrier/directory','home'], ['/carrier/help','help'],
+      ['/carrier/history','history'], ['/carrier/bookmarks','bookmarks'],
+      ['/carrier/bookmarks?remove=0','home'], ['/carrier/__proto__','home'],
+      ['https://example.org','home'], [['/carrier/help'],'home']
+    ]) {
+      const entry=createHosted({classic,input:{destination:path}});
+      const {web,destination}=entry.services;
+      const browser=createBrowser({...web,net:{load:()=>assert.fail('Unexpected network request')}});
+      t.after(()=>{browser.close();entry.close()});
+      await browser.newTab(carrierStart(destination,'https://example.org'));
+      assert.equal(browser.page.url,'about:'+view);
+      assert.equal(browser.page.internal,true);
+      assert.equal(web.offerArticle,undefined);
+      assert.equal(browser.scripts,false);
+    }
+  }
+});

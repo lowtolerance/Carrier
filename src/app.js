@@ -3,7 +3,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "@lowtolerance
 import { Bitmap, CommandBar, Dialog, runView } from '@lowtolerance/taf';
 import { createCommands } from '@lowtolerance/taf/ui/commands';
 import { createGallery } from './media.js';
-import { pageIndex, singleLine, tabLayout } from './navigation.js';
+import { carrierStart, pageIndex, singleLine, tabLayout } from './navigation.js';
 import { Screen, BOLD, rgb } from '@lowtolerance/taf/term/screen';
 import { pad, truncate, strWidth } from '@lowtolerance/taf/term/width';
 import { articleCopy } from './article.js';
@@ -708,7 +708,7 @@ export default async function carrier(ui) {
         return p.title + '. ' + (on ? 'Selected: ' + (on.kind === 'link' ? textContent(on.node).trim() + ', link to ' + resolve(on.href) : on.type ?? on.kind) + '. ' : '') + lines.filter(Boolean).join('\n').slice(0, 6000);
     }
     try {
-        void browser.newTab(web.url);
+        void browser.newTab(carrierStart(ui.services.destination, web.url));
         return await runView(ui, context => {
             ctx = context;
             redraw = context.invalidate;
