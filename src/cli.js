@@ -3,18 +3,20 @@ import {mkdirSync,readFileSync,renameSync,writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {parseArgs} from 'node:util';
-import {TerminalSession,Disconnected} from '@lowtolerance/taf/session';
+import {openLocalSession} from '@lowtolerance/taf/term/client';
+import {Disconnected} from '@lowtolerance/taf/session';
 import {runApp} from '@lowtolerance/taf/runtime';
 import {createSettings} from '@lowtolerance/taf/settings';
 import {stdioTransport} from '@lowtolerance/taf/transport/stdio';
 import {carrier} from './index.js';
 
 const {positionals:[url],values} = parseArgs({allowPositionals:true,options:{
-  local:{type:'boolean'},downloads:{type:'string'},'no-pictures':{type:'boolean'},fast:{type:'boolean'},help:{type:'boolean',short:'h'},
+  detect:{type:'boolean'},local:{type:'boolean'},downloads:{type:'string'},'no-pictures':{type:'boolean'},fast:{type:'boolean'},help:{type:'boolean',short:'h'},
 }});
 if (values.help) {
   console.log(`Usage: carrier [address] [options]
 
+  --detect             negotiate the local display and input before browsing
   --local              open pages on this computer and your home network
   --downloads <folder> allow saving files to this folder
   --no-pictures        start with pictures off
@@ -36,8 +38,8 @@ const adapter = {
   },
 };
 
-const terminal = stdioTransport(), classic = terminal.caps.encoding === 'cp437';
-const web = {url,allowPrivate:!!values.local,allowFast:true,engine:values.fast ? 'fast' : 'sealed',pictures:!values['no-pictures'],encoding:classic ? 'cp437' : 'utf8',blocks:classic ? 'half' : 'quadrant'};
+const terminal = stdioTransport();
+const web = {url,allowPrivate:!!values.local,allowFast:true,engine:values.fast ? 'fast' : 'sealed',pictures:!values['no-pictures']};
 if (values.downloads) web.save = async (name,data)=>{
   const target = resolve(values.downloads);
   mkdirSync(target,{recursive:true});
@@ -49,7 +51,7 @@ if (values.downloads) web.save = async (name,data)=>{
   throw new Error('Too many files with that name');
 };
 try {
-  await runApp(new TerminalSession(terminal),carrier,{web,preferences:createSettings({adapter,maxBytes:262144}).open({tenant:'local',app:'taf.carrier',user:'me'})});
+  await runApp(await openLocalSession(terminal,{detect:values.detect}),carrier,{web,preferences:createSettings({adapter,maxBytes:262144}).open({tenant:'local',app:'taf.carrier',user:'me'})});
 } catch (error) {
   if (!(error instanceof Disconnected)) throw error;
 } finally {

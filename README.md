@@ -124,3 +124,11 @@ already loaded page, with no new request, page address, link targets, form
 controls or request metadata. Visible prose can itself be sensitive. The
 host must validate the copy, check current access and ask before saving it
 to a private collection. No grant is enabled by default.
+
+## TAF 1.6
+
+Use `npm start -- --detect` for one local negotiation before browsing. The default
+remains passive. Hosted callers can pass `display: {encoding, color}` to
+`createHosted`. CP437 selects half blocks and ASCII controls. UTF-8 on a
+16-color display keeps Unicode text with half blocks. Display hints grant
+no network, transfer, file or script privileges.
