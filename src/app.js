@@ -1,14 +1,20 @@
 // Generated from app.jsx with npm run build.
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "@lowtolerance/taf/jsx-runtime";
-import { runView } from '@lowtolerance/taf';
+import { Bitmap, CommandBar, Dialog, runView } from '@lowtolerance/taf';
+import { createCommands } from '@lowtolerance/taf/ui/commands';
+import { createGallery } from './media.js';
+import { pageIndex, singleLine, tabLayout } from './navigation.js';
 import { Screen, BOLD, rgb } from '@lowtolerance/taf/term/screen';
-import { truncate, strWidth } from '@lowtolerance/taf/term/width';
+import { pad, truncate, strWidth } from '@lowtolerance/taf/term/width';
 import { articleCopy } from './article.js';
 import { createBrowser, findText } from './browser.js';
 import { paintPage, selectOptions } from './engine/layout.js';
 import { textContent } from './engine/html.js';
-const ink = { bar: rgb(24, 31, 44), deep: rgb(13, 17, 25), text: rgb(200, 211, 230), faint: rgb(112, 125, 150), amber: rgb(255, 180, 84), cyan: rgb(111, 211, 255), field: rgb(38, 47, 66), mark: rgb(255, 232, 120) };
-const theme = { base: { fg: ink.text, bg: ink.deep }, field: { fg: ink.text, bg: ink.field }, focus: { fg: ink.text, bg: ink.field }, placeholder: { fg: ink.faint }, box: { fg: ink.amber, bg: ink.bar }, title: { fg: ink.amber, at: BOLD }, selected: { fg: ink.deep, bg: ink.amber } };
+const ink = { bar: rgb(19, 38, 56), deep: rgb(9, 20, 34), text: rgb(218, 232, 246), faint: rgb(141, 166, 191),
+    amber: rgb(255, 191, 105), teal: rgb(89, 226, 206), field: rgb(31, 55, 76), mark: rgb(255, 232, 147) };
+const theme = { base: { fg: ink.text, bg: ink.deep }, field: { fg: ink.text, bg: ink.field }, button: { fg: ink.teal, bg: ink.deep },
+    focus: { fg: ink.deep, bg: ink.teal }, placeholder: {}, box: { fg: ink.teal, bg: ink.bar },
+    title: { fg: ink.teal, at: BOLD }, selected: { fg: ink.deep, bg: ink.amber } };
 const LETTERS = 'asdfghjklqwertyuiopzxcvbnm';
 const TYPED = new Set(['text', 'search', 'email', 'url', 'tel', 'password', 'number', 'date', 'time', 'datetime-local', 'month', 'week', 'color', 'textarea']);
 /**
@@ -23,12 +29,15 @@ export default async function carrier(ui) {
     const web = { ...supplied, encoding, blocks }, glyphs = web.encoding === 'cp437' ? { reload: 'R', home: '^', on: '*', off: '-' } : { reload: '↻', home: '⌂', on: '★', off: '☆' };
     const profile = { encoding: web.encoding ?? 'utf8', width: 'grapheme' };
     let redraw = () => { }, ctx, body = new Screen(1, 1), bar = new Screen(1, 1), strip = new Screen(1, 1), foot = new Screen(1, 1);
-    let draft, edit, playing, finding, matches = [], match = -1, matchedOn, hints, ticker, beat = 0;
+    let draft, edit, playing, finding, hints, ticker, beat = 0, panel, pendingAddress;
+    const searches = new WeakMap(), gallery = createGallery();
+    const pointer = caps?.pointer !== false && web.pointer !== false && !caps?.plain;
+    const drag = pointer && caps?.drag && web.drag !== false;
     // Loading is decorative. Completion and key input invalidate independently.
     function loadingPulse() {
         const current = ui.capabilities;
         const fps = Math.min(current?.maxFPS ?? 60, web.maxFPS ?? 60);
-        if (!browser.loading || web.reducedMotion || current?.plain || current?.reducedMotion || !fps) {
+        if (!browser.loading || panel || gallery.active(page()) || web.reducedMotion || current?.plain || current?.reducedMotion || !fps) {
             clearTimeout(ticker);
             ticker = undefined;
         }
@@ -38,7 +47,9 @@ export default async function carrier(ui) {
     }
     const browser = createBrowser({ ...web, preferences: ui.services.preferences, onChange: () => redraw() });
     const page = () => browser.page;
-    const size = () => ({ w: Math.max(1, ui.cols - 1), h: Math.max(1, ui.rows - 2 - (browser.tabs.length > 1 ? 1 : 0)) });
+    // Short terminals keep both rows of chrome and every command through A.
+    const toolbar = () => ui.rows >= 27 && ui.cols >= 60 && !caps?.plain;
+    const size = () => ({ w: Math.max(1, ui.cols - 1), h: Math.max(1, ui.rows - 2 - Number(browser.tabs.length > 1) - Number(toolbar())) });
     const focused = () => page()?.laid?.targets.find(t => t.node === page().focus);
     const fit = (screen, w, h) => screen.cols === w && screen.rows === h ? screen : new Screen(w, h);
     function scroll(by) {
@@ -53,6 +64,12 @@ export default async function carrier(ui) {
         const p = page(), view = size().h;
         if (y < p.scroll || y + Math.min(h, view) > p.scroll + view)
             p.scroll = Math.max(0, Math.min(p.laid.height - view, y - Math.floor(view / 3)));
+    }
+    function reveal({ x, y, w, h }) {
+        const p = page(), view = size().w;
+        if (x < p.left || x + Math.min(w, view) > p.left + view)
+            p.left = Math.max(0, x - Math.floor(view / 4));
+        show(y, h);
     }
     function step(by) {
         const p = page(), list = p?.laid?.targets;
@@ -69,7 +86,9 @@ export default async function carrier(ui) {
         else
             at = (at + by + list.length) % list.length;
         p.focus = list[at].node;
-        show(list[at].rects[0].y, list[at].rects[0].h);
+        reveal(list[at].rects[0]);
+        if (browser.notice)
+            browser.say('');
     }
     function activate(target, newTab = false, at) {
         if (!target)
@@ -118,7 +137,9 @@ export default async function carrier(ui) {
             p.fields.clear();
         else if (TYPED.has(type)) {
             show(target.rects[0].y, target.rects[0].h);
-            edit = { page: p, live, kind: type === 'textarea' ? 'area' : 'line', node, rect: target.rects[0], secret: type === 'password', limit: parseInt(node.attrs.maxlength) || undefined,
+            const limit = parseInt(node.attrs.maxlength);
+            edit = { page: p, live, kind: type === 'textarea' ? 'area' : 'line', node, rect: target.rects[0], secret: type === 'password',
+                limit: Number.isSafeInteger(limit) && limit >= 0 ? limit : undefined,
                 value: state.value ?? (type === 'textarea' ? textContent(node) : node.attrs.value ?? '') };
             return;
         }
@@ -161,35 +182,36 @@ export default async function carrier(ui) {
     function search(query) {
         finding = undefined;
         const p = page();
-        if (!p?.laid || !query) {
-            matches = [];
+        if (!p?.laid)
             return;
+        if (!query) {
+            searches.delete(p);
+            return browser.say('');
         }
-        matches = findText(p.laid, query);
-        matchedOn = { laid: p.laid, query };
-        match = matches.findIndex(m => m.y >= p.scroll);
-        if (!matches.length)
+        const matches = findText(p.laid, query);
+        if (!matches.length) {
+            searches.delete(p);
             return browser.say('"' + query + '" is not on this page.');
-        if (match < 0)
-            match = 0;
-        showMatch();
-    }
-    function showMatch() {
-        show(matches[match].y);
-        browser.say('Match ' + (match + 1) + ' of ' + matches.length + '.');
+        }
+        const match = Math.max(0, matches.findIndex(m => m.y >= p.scroll));
+        searches.set(p, { laid: p.laid, query, matches, match });
+        nextMatch(0);
     }
     function nextMatch(by) {
-        if (!matches.length)
+        const state = searches.get(page());
+        if (!state?.matches.length)
             return browser.say('Press / to find something first.');
-        match = (match + by + matches.length) % matches.length;
-        showMatch();
+        const { matches } = state;
+        state.match = (state.match + by + matches.length) % matches.length;
+        reveal(matches[state.match]);
+        browser.say('Match ' + (state.match + 1) + ' of ' + matches.length + '.');
     }
     function label() {
-        const p = page(), shown = p?.laid?.targets.filter(t => t.rects.some(r => r.y + r.h > p.scroll && r.y < p.scroll + size().h && r.x >= p.left)) ?? [];
+        const p = page(), shown = p?.laid?.targets.filter(t => t.rects.some(r => r.y + r.h > p.scroll && r.y < p.scroll + size().h && r.x >= p.left && r.x < p.left + size().w)) ?? [];
         if (!shown.length)
             return browser.say('There are no links on this screen.');
         const two = shown.length > LETTERS.length;
-        hints = { typed: '', list: shown.slice(0, LETTERS.length ** 2).map((t, i) => ({ t, name: two ? LETTERS[Math.floor(i / LETTERS.length)] + LETTERS[i % LETTERS.length] : LETTERS[i] })) };
+        hints = { laid: p.laid, typed: '', list: shown.slice(0, LETTERS.length ** 2).map((t, i) => ({ t, name: two ? LETTERS[Math.floor(i / LETTERS.length)] + LETTERS[i % LETTERS.length] : LETTERS[i] })) };
     }
     function leave() { ctx.exit(); }
     let offering = false;
@@ -210,9 +232,19 @@ export default async function carrier(ui) {
         }
         browser.say('Reader unavailable. Nothing saved.');
     }
+    function address() {
+        draft = '';
+        // A modal still owns focus until TAF mounts the next frame.
+        pendingAddress = !ctx.focus('address');
+    }
+    function zoom() {
+        if (!gallery.open(page(), size().h))
+            browser.say(browser.pictures ? 'No pictures ready on this page.' : 'Pictures are off. Press I to enable.');
+    }
     const commands = {
         ...(web.offerArticle ? { e: () => void offer() } : {}),
-        ' ': () => scroll(size().h - 2), b: () => scroll(2 - size().h), f: label, g: () => { draft = ''; ctx.focus('address'); }, r: () => void browser.reload(), h: () => void browser.open(web.home ?? 'about:home'),
+        a: () => openPanel('Actions'), '.': () => openPanel('Page index'), z: zoom,
+        ' ': () => scroll(size().h - 2), b: () => scroll(2 - size().h), f: label, g: address, r: () => void browser.reload(), h: () => void browser.open(web.home ?? 'about:home'),
         t: () => void browser.newTab(), w: () => { if (!browser.closeTab())
             leave(); }, '[': () => browser.select(browser.index - 1), ']': () => browser.select(browser.index + 1), o: () => activate(focused(), true),
         '+': () => void browser.move(1), '=': () => void browser.move(1), '/': () => { finding = ''; }, n: () => nextMatch(1), p: () => nextMatch(-1), d: () => browser.bookmark(), l: () => void browser.open('about:bookmarks'), y: () => void browser.open('about:history'),
@@ -221,6 +253,98 @@ export default async function carrier(ui) {
         else
             browser.say('This page has no running scripts.'); }, s: () => void browser.save(), '?': () => void browser.open('about:help'), q: leave
     };
+    function run(key) {
+        hints = playing = undefined;
+        ctx.focus('page');
+        commands[key]();
+    }
+    // Keyboard, button strip and filtered action menu share the same operations.
+    // Keep unavailable host services out of discovery and recheck on invocation.
+    const actions = createCommands([
+        ['address', 'g', 'Address'], ['index', '.', 'Page index'], ['find', '/', 'Find'], ['zoom', 'z', 'Pictures', () => !!page()?.laid?.pictures?.length],
+        ['reader', 'v', 'Reader', () => !!page() && !page().internal], ['tab', 't', 'New tab'], ['saved', 'l', 'Bookmarks'], ['history', 'y', 'History'],
+        ['label', 'f', 'Link labels'], ['bookmark', 'd', 'Toggle bookmark', () => !!page() && !page().internal],
+        ['images', 'i', 'Toggle images'], ['colors', 'c', 'Toggle page colors'], ['reload', 'r', 'Reload'], ['home', 'h', 'Home'],
+        ['next', ']', 'Next tab', () => browser.tabs.length > 1], ['previous', '[', 'Previous tab', () => browser.tabs.length > 1],
+        ['close', 'w', 'Close tab', () => browser.tabs.length > 1], ['source', 'u', 'View source'],
+        ['scripts', 'j', 'Toggle scripts', () => !web.lockScripts], ['console', 'k', 'Script messages', () => !web.lockScripts],
+        ['engine', 'x', 'Toggle fast scripts', () => !!web.allowFast && !web.lockScripts],
+        ['keys', 'm', 'Send keys to page', () => browser.running], ['save', 's', 'Save file', () => !!web.save && !!page()?.download],
+        ['export', 'e', 'Exit to Reader', () => !!web.offerArticle && !page()?.internal && browser.mode === 'page'],
+        ['help', '?', 'Keyboard help'], ['quit', 'q', 'Quit Carrier'],
+    ].map(([name, shortcut, text, enabled]) => {
+        const key = /^[a-z]$/.test(shortcut) ? shortcut : undefined;
+        return { id: 'browser.' + name, key, label: key ? text : shortcut + ' ' + text, enabled, run: () => run(shortcut) };
+    }));
+    function openPanel(name) {
+        const items = name === 'Actions' ? actions.list().map(({ id, key, label }) => ({ id, label: (key ? key.toUpperCase() + ' ' : '') + label })) : pageIndex(page()?.laid);
+        if (!items.length)
+            return browser.say('No headings or links on this page.');
+        panel = { name, items, filtered: items, query: '', selected: 0, owner: page() };
+    }
+    function filterPanel(query) {
+        panel.query = query;
+        panel.selected = 0;
+        const word = query.trim().toLowerCase();
+        panel.filtered = panel.items.filter(item => item.label.toLowerCase().includes(word) || item.href?.toLowerCase().includes(word));
+    }
+    function choose(item) {
+        if (!item)
+            return;
+        panel = undefined;
+        if (item.id)
+            return actions.invoke(item.id);
+        const p = page(), laid = p?.laid;
+        const current = (item.link ? laid?.targets : laid?.marks)?.find(x => x.node === item.node);
+        if (!current)
+            return browser.say('Page changed. Press . to refresh the index.');
+        if (item.link) {
+            p.focus = current.node;
+            reveal(current.rects[0]);
+            browser.say('');
+        }
+        else {
+            p.focus = undefined;
+            p.scroll = Math.max(0, Math.min(laid.height - size().h, current.y));
+            p.left = 0;
+            browser.say(item.label);
+        }
+    }
+    function Panel() {
+        const { name, query, selected, filtered } = panel;
+        const w = Math.min(66, ui.cols - 2), h = Math.min(18, ui.rows), rows = h - 4;
+        const item = filtered[selected];
+        function move(e) {
+            if (e.target !== 'filter')
+                return;
+            const step = { up: -1, down: 1, pageup: -rows, pagedown: rows }[e.key.name];
+            if (!step || !filtered.length)
+                return;
+            e.preventDefault();
+            panel.selected = Math.max(0, Math.min(filtered.length - 1, selected + step));
+        }
+        const close = () => { panel = undefined; };
+        const guide = item?.link ? resolve(item.href) : (name === 'Actions' ? 'Enter runs' : 'Enter jumps') + (w >= 38 ? '  /  Esc closes' : '');
+        return _jsxs(Dialog, { id: "panel", title: name + '  ' + (item ? selected + 1 : 0) + '/' + filtered.length, onDismiss: close, w: w, h: h, bg: ink.bar, onKeyCapture: move, children: [_jsx("input", { id: "filter", w: w - 2, h: 1, textProfile: profile, accessibleLabel: 'Filter ' + name, value: query, maxLength: 80, placeholder: "Type to filter", focusStyle: { fg: ink.deep, bg: ink.teal }, onChange: e => filterPanel(e.value), onActivate: () => choose(item) }), filtered.length ? _jsx("menu", { id: "results", accessibleLabel: name, y: 1, w: w - 2, h: rows, items: filtered, selected: selected, fg: ink.text, bg: ink.bar, onChange: e => { panel.selected = e.value; }, onActivate: e => choose(filtered[e.value]) })
+                    : _jsx("text", { y: 1, w: w - 2, fg: ink.faint, bg: ink.bar, children: "No matches" }), _jsx("text", { y: h - 3, w: w - 11, fg: ink.teal, bg: ink.field, children: truncate(singleLine(guide), w - 11) }), _jsx("button", { id: "dismiss", x: w - 11, y: h - 3, w: 9, onActivate: close, children: "Close" })] });
+    }
+    function Picture() {
+        return _jsx(Bitmap, { id: "page", w: ui.cols, h: ui.rows, focusable: true, frame: gallery.frame(), describe: gallery.describe, onKey: e => {
+                e.preventDefault();
+                const { name, ch, ctrl } = e.key;
+                if ((ctrl && name === 'c') || ch?.toLowerCase() === 'q')
+                    leave();
+                else if (name === 'escape' || name === 'enter' || ch?.toLowerCase() === 'z')
+                    gallery.close();
+                else if (name === 'left' || name === 'up' || name === 'pageup')
+                    gallery.step(-1);
+                else if (name === 'right' || name === 'down' || name === 'pagedown' || ch === ' ')
+                    gallery.step(1);
+            }, onPointer: e => { if (e.action === 'wheel')
+                gallery.step(e.deltaRows);
+            else
+                gallery.close(); } });
+    }
     function onKey(event) {
         const { key } = event, p = page();
         event.preventDefault();
@@ -242,7 +366,7 @@ export default async function carrier(ui) {
                 hints = undefined;
                 return activate(hit.t);
             }
-            hints = list.some(h => h.name.startsWith(now)) ? { list, typed: now } : undefined;
+            hints = list.some(h => h.name.startsWith(now)) ? { ...hints, typed: now } : undefined;
             return;
         }
         if (key.ctrl) {
@@ -293,7 +417,7 @@ export default async function carrier(ui) {
                 break;
             case 'escape':
                 if (!browser.stop()) {
-                    matches = [];
+                    searches.delete(p);
                     if (p)
                         p.focus = undefined;
                     browser.say('');
@@ -306,23 +430,38 @@ export default async function carrier(ui) {
                 commands.r();
                 break;
             case 'char': {
-                const run = commands[key.ch] ?? commands[key.ch.toLowerCase()];
-                if (run)
-                    return run();
+                const letter = key.ch.toLowerCase();
+                if (Object.hasOwn(commands, letter))
+                    return commands[letter]();
             }
         }
     }
+    function scrub(row) {
+        const p = page();
+        const range = Math.max(0, p.laid.height - size().h);
+        p.scroll = Math.round(range * Math.max(0, Math.min(1, row / Math.max(1, body.rows - 1))));
+    }
+    function pan(event) {
+        const p = page();
+        if (!p?.laid || playing)
+            return;
+        hints = undefined;
+        if (event.startCol === body.cols - 1)
+            return scrub(event.row);
+        scroll(event.previousRow - event.row);
+        p.left = Math.max(0, Math.min(p.laid.width - size().w, p.left + event.previousCol - event.col));
+    }
     function onPointer(event) {
         const p = page();
+        if (!p?.laid)
+            return true;
+        hints = undefined;
         if (event.action === 'wheel') {
             scroll(event.deltaRows * 3);
             return true;
         }
-        if (!p?.laid)
-            return true;
-        hints = undefined;
         if (event.col === body.cols - 1) {
-            p.scroll = Math.round((p.laid.height - size().h) * event.row / Math.max(1, body.rows - 1));
+            scrub(event.row);
             return true;
         }
         const id = p.laid.rows[p.scroll + event.row]?.link[p.left + event.col], target = id && p.laid.targets.find(t => t.id === id);
@@ -334,6 +473,8 @@ export default async function carrier(ui) {
             playing = undefined;
             activate(target, event.ctrl);
         }
+        else if (!playing)
+            gallery.open(p, size().h, { x: p.left + event.col, y: p.scroll + event.row });
         return true;
     }
     function drawBody(w, h) {
@@ -341,24 +482,31 @@ export default async function carrier(ui) {
         const p = page(), laid = p && browser.layout(w, h);
         if (playing && (playing.page !== p || !browser.running))
             playing = undefined;
-        if (edit && (edit.page !== p || (laid && edit.live && !focusedOn(edit.node))))
+        if (edit && edit.page !== p)
             edit = undefined;
         if (!laid) {
             body.clear({ bg: ink.deep });
             return;
         }
+        if (edit) {
+            const target = focusedOn(edit.node);
+            if (target)
+                edit.rect = target.rects[0];
+            else
+                edit = undefined;
+        }
         if (edit?.live) {
-            edit.rect = focusedOn(edit.node).rects[0];
             // The page may change what was typed, once it has seen all of it.
             if (p.typed === p.sent && edit.kind !== 'select' && p.sent)
                 edit.value = p.fields.get(edit.node)?.value ?? edit.value;
         }
-        if (matchedOn && matchedOn.laid !== laid) {
-            if (matches.length) {
-                matches = findText(laid, matchedOn.query);
-                match = Math.min(match, matches.length - 1);
-            }
-            matchedOn.laid = laid;
+        if (hints && hints.laid !== laid)
+            hints = undefined;
+        const state = searches.get(p);
+        if (state && state.laid !== laid) {
+            state.matches = findText(laid, state.query);
+            state.match = Math.max(0, Math.min(state.match, state.matches.length - 1));
+            state.laid = laid;
         }
         paintPage(laid, body, { left: p.left, top: p.scroll, width: w });
         const paint = (x, y, n, fg, bg, at) => {
@@ -372,7 +520,7 @@ export default async function carrier(ui) {
                     body.at[k] = at;
             }
         };
-        matches.forEach((m, i) => paint(m.x, m.y, m.w, ink.deep, i === match ? ink.amber : ink.mark));
+        state?.matches.forEach((m, i) => paint(m.x, m.y, m.w, ink.deep, i === state.match ? ink.amber : ink.mark));
         const on = focused();
         if (on && !edit && !playing)
             for (const r of on.rects) {
@@ -390,7 +538,7 @@ export default async function carrier(ui) {
             for (const { t, name } of hints.list) {
                 if (!name.startsWith(hints.typed))
                     continue;
-                const r = t.rects.find(r => r.y + r.h > p.scroll && r.y < p.scroll + h && r.x >= p.left);
+                const r = t.rects.find(r => r.y + r.h > p.scroll && r.y < p.scroll + h && r.x >= p.left && r.x < p.left + w);
                 if (r)
                     body.put(Math.min(w - name.length, r.x - p.left), Math.max(0, r.y - p.scroll), name.toUpperCase(), { fg: ink.deep, bg: ink.mark, at: BOLD });
             }
@@ -399,38 +547,115 @@ export default async function carrier(ui) {
         for (let y = 0; y < h; y++)
             body.set(w, y, tall && y >= at && y < at + thumb ? '█' : tall ? '│' : ' ', tall && y >= at && y < at + thumb ? ink.amber : ink.faint, ink.bar);
     }
-    const buttons = [['◄', () => browser.canGoBack, () => browser.move(-1)], ['►', () => browser.canGoForward, () => browser.move(1)], [glyphs.reload, () => true, () => browser.loading ? browser.stop() : browser.reload()], [glyphs.home, () => true, commands.h]];
+    const buttons = [
+        ['◄', () => browser.canGoBack, () => void browser.move(-1)],
+        ['►', () => browser.canGoForward, () => void browser.move(1)],
+        [glyphs.reload, () => true, () => browser.loading ? browser.stop() : commands.r()],
+        [glyphs.home, () => true, commands.h],
+    ];
+    const star = new Screen(3, 1);
     function drawBar() {
-        bar = fit(bar, buttons.length * 3, 1);
+        const brand = ui.cols >= 68 ? 9 : 0, pitch = ui.cols >= 40 ? 3 : 2;
+        bar = fit(bar, brand + buttons.length * pitch, 1);
         bar.clear({ bg: ink.bar });
-        buttons.forEach(([glyph, live], i) => bar.put(i * 3 + 1, 0, i === 2 && browser.loading ? 'x' : glyph, { fg: live() ? ink.amber : ink.faint, bg: ink.bar }));
+        if (brand)
+            bar.put(0, 0, ' CARRIER ', { fg: ink.deep, bg: ink.teal, at: BOLD });
+        buttons.forEach(([glyph, live], i) => bar.put(brand + i * pitch + 1, 0, i === 2 && browser.loading ? 'x' : glyph, { fg: live() ? ink.teal : ink.faint, bg: ink.bar }));
+        const saved = browser.bookmarked;
+        star.put(0, 0, ' ' + (saved ? glyphs.on : glyphs.off) + ' ', { fg: saved ? ink.amber : ink.faint, bg: ink.bar });
+        return e => {
+            if (e.action !== 'click')
+                return;
+            if (e.col < brand)
+                return run('h');
+            const [, live, go] = buttons[Math.floor((e.col - brand) / pitch)];
+            if (live()) {
+                ctx.focus('page');
+                playing = hints = undefined;
+                go();
+            }
+        };
     }
     function drawTabs() {
-        const list = browser.tabs, w = ui.cols, each = Math.max(4, Math.min(26, Math.floor(w / list.length)));
+        const list = browser.tabs, w = ui.cols;
+        const { first, visible, each, start, hit } = tabLayout(w, list.length, browser.index);
         strip = fit(strip, w, 1);
         strip.clear({ bg: ink.deep });
-        list.forEach((t, i) => strip.put(i * each, 0, (' ' + truncate(t.loading ? 'Loading' : t.title, each - 3)).padEnd(each - 1).slice(0, each - 1), { fg: t.active ? ink.amber : ink.faint, bg: t.active ? ink.bar : ink.deep, at: t.active ? BOLD : 0 }));
-        return each;
+        for (let i = first; i < first + visible; i++) {
+            const t = list[i], x = start + (i - first) * each, number = ' ' + (i + 1) + ' ';
+            strip.put(x, 0, number, { fg: t.active ? ink.deep : ink.faint, bg: t.active ? ink.amber : ink.deep, at: BOLD });
+            strip.put(x + number.length, 0, pad(t.loading ? 'Loading' : singleLine(t.title), each - number.length - 1), { fg: t.active ? ink.text : ink.faint, bg: t.active ? ink.field : ink.deep, at: t.active ? BOLD : 0 });
+        }
+        if (start) {
+            strip.put(0, 0, '< ', { fg: ink.teal, bg: ink.bar });
+            strip.put(w - 8, 0, ' >', { fg: ink.teal, bg: ink.bar });
+        }
+        strip.put(w - 6, 0, ' +  x ', { fg: ink.teal, bg: ink.bar });
+        return e => {
+            if (e.action === 'wheel')
+                return run(e.deltaRows < 0 ? '[' : ']');
+            const at = hit(e.col);
+            if (typeof at === 'number') {
+                ctx.focus('page');
+                playing = hints = undefined;
+                browser.select(at);
+            }
+            else if (at)
+                run(at === 'new' ? 't' : 'w');
+        };
     }
     function drawFoot() {
-        const p = page(), w = ui.cols, load = browser.loading;
+        const p = page(), w = ui.cols, load = browser.loading, view = size().h, laid = p?.laid;
         foot = fit(foot, w, 1);
         foot.clear({ bg: ink.bar, fg: ink.text });
-        const laid = p?.laid, view = size().h, tags = [p?.cut || laid?.truncated ? 'cut short' : '', browser.mode === 'reader' ? 'reader' : browser.mode === 'plain' ? 'plain' : '', browser.fast ? 'fast' : '',
-            laid && laid.height > view ? Math.round(100 * p.scroll / (laid.height - view)) + '%' : '', web.offerArticle ? 'E exit to Reader' : '', '? keys'].filter(Boolean).join('  ');
-        const room = w - tags.length - 3;
-        let x = 1;
-        if (load) {
-            // The carrier wave.
+        let x = 1, right = w;
+        if (load && w >= 40) {
             for (let i = 0; i < 6; i++)
-                foot.set(x + i, 0, '░▒▓█'[Math.max(0, 3 - Math.abs((beat % 10) - i))], ink.amber, ink.bar);
+                foot.set(x + i, 0, '░▒▓█'[Math.max(0, 3 - Math.abs((beat % 10) - i))], ink.teal, ink.bar);
             x += 7;
         }
-        const kb = load && (load.got ? Math.ceil(load.got / 1024) + (load.total ? ' of ' + Math.ceil(load.total / 1024) : '') + ' KB  ' : '');
+        const kb = load?.got ? Math.ceil(load.got / 1024) + (load.total ? ' of ' + Math.ceil(load.total / 1024) : '') + ' KB  ' : '';
         const on = focused();
-        const text = playing ? 'The page has the keys. Esc takes them back.' : hints ? 'Type a label to open it.' : load ? kb + 'Opening ' + load.url : browser.notice || (on?.kind === 'link' ? resolve(on.href) : on?.kind === 'field' && TYPED.has(on.type) ? 'Enter to type' : on?.kind === 'act' ? 'Enter to press' : on?.kind === 'canvas' ? 'Enter to play' : '') || p?.title || '';
-        foot.put(x, 0, truncate(text.replace(/[\x00-\x1f\x7f-\x9f]/g, ' '), Math.max(1, room - x)), { fg: browser.notice || hints || playing ? ink.amber : ink.text, bg: ink.bar });
-        foot.put(w - tags.length - 1, 0, tags, { fg: ink.faint, bg: ink.bar });
+        const text = singleLine(playing ? 'Esc returns keys to Carrier.' : hints ? 'Type a label to open it.' : load ? kb + 'Opening ' + load.url :
+            browser.notice || (on?.kind === 'link' ? resolve(on.href) : on?.kind === 'field' && TYPED.has(on.type) ? 'Enter to type' :
+                on?.kind === 'act' ? 'Enter to press' : on?.kind === 'canvas' ? 'Enter to play' : '') || p?.title || 'Carrier');
+        // Reserve the message first. Lower priority controls disappear at small widths.
+        const reserve = Math.min(Math.max(12, strWidth(text)), Math.max(18, Math.floor(w * .46)));
+        const hits = [];
+        function tag(label, key, accent = false) {
+            const left = right - label.length - 2;
+            if (left < x + reserve + 1)
+                return;
+            foot.put(left, 0, ' ' + label + ' ', { fg: accent ? ink.deep : ink.teal, bg: accent ? ink.amber : ink.bar, at: accent ? BOLD : 0 });
+            if (key)
+                hits.push({ left, right, key });
+            right = left;
+        }
+        if (p?.cut || laid?.truncated)
+            tag('cut short', null, true);
+        if (browser.fast)
+            tag('fast', null, true);
+        if (browser.mode !== 'page')
+            tag(browser.mode, browser.mode === 'reader' ? 'v' : 'c', true);
+        if (laid && laid.height > view)
+            tag(Math.round(100 * p.scroll / (laid.height - view)) + '%');
+        if (web.offerArticle && !p?.internal && browser.mode === 'page')
+            tag('E exit to Reader', 'e');
+        if (!toolbar())
+            tag(w >= 44 ? 'A actions' : 'A', 'a');
+        tag('? keys', '?');
+        if (laid?.pictures?.length && !toolbar())
+            tag('Z pictures', 'z');
+        if (!toolbar() && !load && laid?.targets.length)
+            tag('. index', '.');
+        foot.put(x, 0, truncate(text, right - x - 1), { fg: browser.notice || hints || playing ? ink.amber : ink.text, bg: ink.bar });
+        return { describe: () => text + '  ' + foot.ch.slice(right).join('').trim(), onPointer: e => {
+                if (e.action !== 'click')
+                    return;
+                const hit = hits.find(r => e.col >= r.left && e.col < r.right);
+                if (hit)
+                    run(hit.key);
+            } };
     }
     function resolve(href) { try {
         return new URL(href, page().base).href;
@@ -440,13 +665,15 @@ export default async function carrier(ui) {
     } }
     function Editor() {
         const p = page(), { w, h } = size(), top = browser.tabs.length > 1 ? 2 : 1;
+        const attrs = edit.node.attrs;
+        const accessibleLabel = singleLine(attrs['aria-label'] || attrs.placeholder || attrs.name || attrs.type || edit.node.tag).trim() || 'Page field';
         if (edit.kind === 'select') {
             const width = Math.min(w, Math.max(16, ...edit.options.map(o => strWidth(o.label) + 4))), height = Math.min(h, edit.options.length + 2);
             const x = Math.max(0, Math.min(w - width, edit.rect.x - p.left)), y = Math.max(0, Math.min(h - height, edit.rect.y + 1 - p.scroll));
-            return _jsx("box", { id: "choice", modal: true, x: x, y: y + top, w: width, h: height, onKeyCapture: leaveEdit, children: _jsx("menu", { id: "choices", w: width - 2, h: height - 2, defaultSelected: edit.value, items: edit.options.map(o => ({ label: o.label || ' ', disabled: o.disabled })), onActivate: ({ value }) => keep(value) }) });
+            return _jsx("box", { id: "choice", modal: true, x: x, y: y + top, w: width, h: height, onKeyCapture: leaveEdit, children: _jsx("menu", { id: "choices", accessibleLabel: accessibleLabel, w: width - 2, h: height - 2, defaultSelected: edit.value, items: edit.options.map(o => ({ label: o.label || ' ', disabled: o.disabled })), onActivate: ({ value }) => keep(value) }) });
         }
         const x = Math.max(0, Math.min(w - 4, edit.rect.x - p.left)), y = Math.max(0, Math.min(h - 1, edit.rect.y - p.scroll)), width = Math.min(edit.rect.w, w - x);
-        const props = { value: edit.value, maxLength: edit.limit, textProfile: profile, grow: 1, focusStyle: { fg: ink.deep, bg: ink.mark }, onChange: e => { edit.value = e.value; if (edit.live && browser.running)
+        const props = { accessibleLabel, value: edit.kind === 'area' ? edit.value : singleLine(edit.value), maxLength: edit.limit, textProfile: profile, grow: 1, focusStyle: { fg: ink.deep, bg: ink.mark }, onChange: e => { edit.value = e.value; if (edit.live && browser.running)
                 browser.type(edit.node, e.value); } };
         return _jsx("row", { id: "field", modal: true, x: x, y: y + top, w: width, h: Math.min(edit.rect.h, h - y), onKeyCapture: leaveEdit, children: edit.kind === 'area' ? _jsx("editor", { id: "text", ...props }) : _jsx("input", { id: "text", password: edit.secret, ...props, onActivate: send }) });
     }
@@ -471,10 +698,14 @@ export default async function carrier(ui) {
         if (!p?.laid)
             return 'No page open.';
         const lines = [];
-        for (let y = p.scroll; y < Math.min(p.laid.height, p.scroll + size().h); y++)
-            lines.push(p.laid.rows[y].ch.join('').trimEnd());
+        for (let y = p.scroll; y < Math.min(p.laid.height, p.scroll + size().h); y++) {
+            const line = p.laid.rows[y].ch.join('').trim();
+            if (p.internal && !/[\p{L}\p{N}]/u.test(line))
+                continue;
+            lines.push(line.replace(/\s{2,}/g, ' / '));
+        }
         const on = focused();
-        return p.title + '. ' + (on ? 'Selected: ' + (on.kind === 'link' ? textContent(on.node).trim() + ', link to ' + resolve(on.href) : on.type) + '. ' : '') + lines.filter(Boolean).join('\n').slice(0, 6000);
+        return p.title + '. ' + (on ? 'Selected: ' + (on.kind === 'link' ? textContent(on.node).trim() + ', link to ' + resolve(on.href) : on.type ?? on.kind) + '. ' : '') + lines.filter(Boolean).join('\n').slice(0, 6000);
     }
     try {
         void browser.newTab(web.url);
@@ -485,21 +716,31 @@ export default async function carrier(ui) {
             const { w, h } = size();
             if (ui.cols < 24 || ui.rows < 6)
                 return _jsx("text", { children: "Make the window at least 24 by 6. Ctrl+C quits." });
+            if (gallery.active(page()))
+                return _jsx(Picture, {});
             drawBody(w, h);
-            drawBar();
-            drawFoot();
-            const many = browser.tabs.length > 1, each = many ? drawTabs() : 0, typing = ctx.focused === 'address';
-            return _jsxs(_Fragment, { children: [_jsxs("column", { children: [_jsxs("row", { h: 1, bg: ink.bar, children: [_jsx("surface", { id: "buttons", frame: bar, accessibleLabel: "Back, forward, reload, home", onPointer: e => { if (e.action === 'click')
-                                            buttons[Math.floor(e.col / 3)]?.[2](); } }), _jsx("input", { id: "address", grow: 1, textProfile: profile, accessibleLabel: "Address", value: typing ? draft ?? page()?.url ?? '' : browser.loading?.url ?? page()?.url ?? '', placeholder: "Search or type an address", focusStyle: { fg: ink.deep, bg: ink.mark }, onChange: e => { draft = e.value; }, onBlur: () => { draft = undefined; }, onActivate: e => { const value = e.value; draft = undefined; ctx.focus('page'); void browser.open(value); }, onKey: e => { if (e.key.name === 'escape' || e.key.name === 'tab' || e.key.name === 'backtab') {
+            if (panel && panel.owner !== page())
+                panel = undefined;
+            const nav = drawBar(), status = drawFoot(), many = browser.tabs.length > 1, typing = pendingAddress || ctx.focused === 'address';
+            return _jsxs(_Fragment, { children: [_jsxs("column", { children: [_jsxs("row", { h: 1, bg: ink.bar, children: [_jsx("surface", { id: "buttons", frame: bar, accessibleLabel: "Back, forward, reload, home", onPointer: nav }), _jsx("input", { id: "address", grow: 1, textProfile: profile, accessibleLabel: "Address", value: singleLine(typing ? draft ?? page()?.url : browser.loading?.url ?? page()?.url), placeholder: "Search or type an address", focusStyle: { fg: ink.deep, bg: ink.mark }, onChange: e => { draft = e.value; }, onBlur: () => { draft = undefined; }, onActivate: e => { const value = e.value; draft = undefined; ctx.focus('page'); void browser.open(value); }, onKey: e => { if (e.key.name === 'escape' || e.key.name === 'tab' || e.key.name === 'backtab') {
                                             e.preventDefault();
                                             ctx.focus('page');
-                                        } } }), _jsx("text", { w: 3, fg: browser.bookmarked ? ink.amber : ink.faint, bg: ink.bar, children: ' ' + (browser.bookmarked ? glyphs.on : glyphs.off) + ' ' })] }), many ? _jsx("surface", { id: "tabs", frame: strip, accessibleLabel: "Tabs", onPointer: e => { if (e.action === 'click' && e.col < each * browser.tabs.length)
-                                    browser.select(Math.floor(e.col / each)); } }) : null, _jsx("surface", { id: "page", frame: body, focusable: true, describe: describe, onKey: onKey, onPointer: onPointer }), finding === undefined ? _jsx("surface", { id: "status", frame: foot, accessibleLabel: "Status" }) : null] }), finding !== undefined ? _jsxs("row", { id: "find", modal: true, y: ui.rows - 1, h: 1, bg: ink.bar, onKeyCapture: e => { if (e.key.name === 'escape') {
+                                        } } }), _jsx("surface", { id: "bookmark", frame: star, accessibleLabel: browser.bookmarked ? 'Remove bookmark' : 'Add bookmark', onPointer: e => { if (e.action === 'click')
+                                            run('d'); } })] }), many ? _jsx("surface", { id: "tabs", onPointer: drawTabs(), frame: strip, describe: () => 'Tab ' + (browser.index + 1) + ' of ' + browser.tabs.length + '. ' + (page()?.title ?? 'Loading') }) : null, _jsx("surface", { id: "page", frame: body, focusable: true, describe: describe, onKey: onKey, onPointer: onPointer, onDrag: drag ? pan : undefined }), toolbar() ? _jsx(CommandBar, { id: "commands", w: ui.cols, commands: actions, keep: ['browser.address', 'browser.index', 'browser.find', 'browser.zoom'], moreLabel: "A Actions", onMore: () => run('a') }) : null, finding === undefined ? _jsx("surface", { id: "status", frame: foot, ...status }) : null] }), finding !== undefined ? _jsxs("row", { id: "find", modal: true, y: ui.rows - 1, h: 1, bg: ink.bar, onKeyCapture: e => { if (e.key.name === 'escape') {
                             e.preventDefault();
                             e.stopPropagation();
                             finding = undefined;
-                        } }, children: [_jsx("text", { w: 7, fg: ink.amber, bg: ink.bar, children: ' Find ' }), _jsx("input", { id: "query", grow: 1, textProfile: profile, value: finding, focusStyle: { fg: ink.deep, bg: ink.mark }, onChange: e => { finding = e.value; }, onActivate: e => search(e.value) })] }) : null, edit ? _jsx(Editor, {}) : null] });
-        }, { pointer: caps?.pointer !== false && web.pointer !== false, initialFocus: 'page', theme, motion: { mode: 'off' } });
+                        } }, children: [_jsx("text", { w: 7, fg: ink.amber, bg: ink.bar, children: ' Find ' }), _jsx("input", { id: "query", accessibleLabel: "Find in page", grow: 1, textProfile: profile, value: finding, focusStyle: { fg: ink.deep, bg: ink.mark }, onChange: e => { finding = e.value; }, onActivate: e => search(e.value) })] }) : null, edit ? _jsx(Editor, {}) : null, panel ? _jsx(Panel, {}) : null] });
+        }, { pointer, initialFocus: 'page', theme, motion: { mode: 'off' }, coalesceFrames: true,
+            onFrame() {
+                if (pendingAddress && ctx.focus('address')) {
+                    pendingAddress = false;
+                    redraw();
+                }
+            },
+            onKey({ key }) { if (key.ctrl && key.name === 'c')
+                leave(); },
+        });
     }
     finally {
         clearTimeout(ticker);

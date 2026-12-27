@@ -37,8 +37,9 @@ export function createHosted({classic = false, display, input, transfer} = {}) {
       {offerArticle:copy=>transfer('article',copy)} : {}),
     reducedMotion:display?.reducedMotion===true,
     pointer:display?.pointer!==false,
+    drag:display?.pointer!==false && display?.drag===true,
     ...(Number.isInteger(display?.maxFPS) && display.maxFPS>=0 && display.maxFPS<=60 ? {maxFPS:display.maxFPS} : {}),
-    net, lockScripts:true, allowFast:false, pictures:false,
+    net, hosted:true, lockScripts:true, allowFast:false, pictures:false,
     encoding:cp437?'cp437':'utf8', blocks:cp437 || display?.color===16?'half':'quadrant',
     start:[
       ['Nightline / HTTPS only',[

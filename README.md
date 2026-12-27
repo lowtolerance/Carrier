@@ -15,12 +15,20 @@ npm run web                                      # in a browser window, at http:
 
 | Option | Effect |
 | --- | --- |
+| `--detect` | Ask the local terminal which graphics and input features it supports before browsing |
 | `--local` | Open pages on this computer and your home network |
 | `--fast` | Start with [fast scripts](#fast-scripts) |
 | `--downloads <folder>` | Allow saving files to this folder |
 | `--no-pictures` | Start with pictures off |
 
-Press `?` for the keys. Tab picks a link and Enter opens it. `F` labels every link so you can jump to one by typing. The mouse works too.
+Press `G` for an address, `A` to search actions or `?` for the keys. Tab picks a link and Enter opens it. `F` labels the links on screen. The mouse works too.
+
+### Reading a long page
+
+- Press `.` and type part of a heading, link label or destination. Up and Down move through matches. Enter jumps to a heading or selects a link so you can check its destination. A second Enter follows the selected link. Esc closes the index.
+- Press `/` to find text and `N` or `P` to move between matches. Each page keeps its own search when you switch tabs. Use `V` for reader view.
+- Press `Z` to enlarge a picture that has already loaded. Use the arrow keys or mouse wheel to browse the other pictures, then Esc or a click to return. Click an unlinked picture to enlarge it directly. Linked pictures still follow their links.
+- Where the host allows drag, pull the page to pan or drag the scrollbar to jump. The arrow keys, Page Up, Page Down, Home and End work without a pointer.
 
 ## What it does
 
@@ -28,7 +36,7 @@ Press `?` for the keys. Tab picks a link and Enter opens it. `F` labels every li
 - **Canvas:** the 2D API, animated at about 15 frames a second. Text drawn on a canvas appears as real characters. Press Enter on a canvas, or click it, to give it the keyboard. Esc takes it back
 - **Live pages:** WebSockets and server-sent events
 - **Pages:** the CSS cascade with variables and media queries, floats, tables, flex rows, grids, lists, forms, frames as links, `<details>`
-- **Pictures:** PNG, JPEG and GIF drawn with block characters, decoded on a separate thread
+- **Pictures:** PNG, JPEG and GIF decoded on a separate thread, with inline blocks and an optional fullscreen pixel view
 - **Other files:** text, JSON, and ANSI art with SAUCE credits
 - **Other networks:** Gopher, Gemini and Finger
 - **Browsing:** tabs, history, bookmarks, find, forms with GET and POST, cookies for the visit, reader view, page source
@@ -127,8 +135,19 @@ to a private collection. No grant is enabled by default.
 
 ## TAF 1.6
 
-Use `npm start -- --detect` for one local negotiation before browsing. The default
-remains passive. Hosted callers can pass `display: {encoding, color}` to
-`createHosted`. CP437 selects half blocks and ASCII controls. UTF-8 on a
-16-color display keeps Unicode text with half blocks. Display hints grant
-no network, transfer, file or script privileges.
+This branch uses the same pinned [TAF 1.6 development revision](https://github.com/lowtolerance/TAF/commit/46b427f8013bd8df1c89b7341b36d4108ce0aca7) as Carrier #5. The SDK's development package version alone does not identify the required APIs.
+
+| Client or setting | What changes |
+| --- | --- |
+| Compact terminal, minimum 24 columns by 6 rows | The active tab stays visible. `A` opens the searchable actions dialog. The page index lists up to 2,048 stops, including up to 512 block headings. |
+| At least 60 columns by 27 rows | TAF's CommandBar shows the actions that fit and a menu for the rest. |
+| Classic CP437 or 16 colors | Inline pictures use half blocks. UTF-8 text stays available on 16-color UTF-8 clients. |
+| Authorized Kitty or Sixel graphics | The fullscreen Bitmap can use pixels. Inline pictures stay in the text grid. The viewer uses the decoded preview without another request. |
+| Browser cells, passive terminal or insufficient graphics budget | The viewer uses half blocks. Plain sessions receive the image description and controls. |
+| Reduced motion, plain mode or a zero frame budget | The loading indicator stays still. Input and page completion still update the screen. |
+
+Use `npm start -- --detect` to negotiate once on a local terminal. The default stays passive. The host and TAF decide whether graphics are available. A terminal name or color depth cannot authorize pixel output.
+
+A hosted caller can pass `display: {encoding, color, pointer, drag, reducedMotion, maxFPS}` to `createHosted`. Drag requires both a supporting session and an explicit hosted drag hint. Hosted pictures start off and `I` can enable them under the existing HTTPS rules. Turning pictures off cancels queued and in-flight image requests across tabs. Display hints cannot grant network, storage, download, script or article-transfer permissions.
+
+The offline tests use TAF's capture harness and in-memory transports, including simulated Kitty and Sixel replies. They check resulting protocol bytes, cell and plain output, navigation, modal focus, resize, form editing, touch and teardown. Physical terminal compatibility still needs a check on the intended client.
