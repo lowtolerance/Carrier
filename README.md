@@ -135,7 +135,7 @@ to a private collection. No grant is enabled by default.
 
 ## TAF 1.6
 
-This branch uses the same pinned [TAF 1.6 development revision](https://github.com/lowtolerance/TAF/commit/46b427f8013bd8df1c89b7341b36d4108ce0aca7) as Carrier #5. The SDK's development package version alone does not identify the required APIs.
+This branch uses the pinned [TAF 1.6 development revision](https://github.com/lowtolerance/TAF/commit/688c2c0bd3359e7cdb67fa08dcd0c71498060a99) for R1. The SDK's development package version alone does not identify the required APIs.
 
 | Client or setting | What changes |
 | --- | --- |
