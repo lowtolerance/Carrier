@@ -105,6 +105,19 @@ export async function runPage({engine,link,boot,source,limits}) {
   // Every entry into the engine goes through here, with a clock running.
   function guarded(work,ms = limits.turnMs) {
     if (over) return;
+    // An interrupted worker forfeits its reservation. Rapid page changes
+    // cannot reset the budget or reclaim time still in use by another turn.
+    const credit = limits.credit;
+    let reserved;
+    if (credit) {
+      let left;
+      do {
+        left = Atomics.load(credit,0);
+        if (left <= 0) return stop('Session script time used up.');
+        reserved = Math.min(left, Math.ceil(ms*1000));
+      } while (Atomics.compareExchange(credit,0,left,left-reserved) !== left);
+      ms = reserved/1000;
+    }
     const began = performance.now();
     let out;
     try { out = work(ms); }
@@ -118,6 +131,7 @@ export async function runPage({engine,link,boot,source,limits}) {
       }
     }
     const took = performance.now()-began;
+    if (credit) Atomics.add(credit,0,reserved-Math.ceil(took*1000));
     spent += took;
     rest = Math.min(2000,took > 8 ? took : 0);
     if (spent > limits.totalMs) stop('This page used too much computer time, so its scripts were stopped.');

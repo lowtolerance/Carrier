@@ -18,7 +18,11 @@ export function createHosted({classic = false, display, input, destination = inp
   const beforeRequest = requestPolicy();
   const client = createNet({beforeRequest,allowPrivate:false});
   let active = 0;
+  // Reserve execution time before each turn, including across navigations.
+  const credit = new Int32Array(new SharedArrayBuffer(4));
+  credit[0] = 30000000; // microseconds
   const net = {
+    cookies:client.cookies,
     async load(address, options = {}) {
       const url = new URL(address);
       // Filter non-web transports before createNet dispatches to a protocol handler.
@@ -39,7 +43,8 @@ export function createHosted({classic = false, display, input, destination = inp
     pointer:display?.pointer!==false,
     drag:display?.pointer!==false && display?.drag===true,
     ...(Number.isInteger(display?.maxFPS) && display.maxFPS>=0 && display.maxFPS<=60 ? {maxFPS:display.maxFPS} : {}),
-    net, hosted:true, lockScripts:true, allowFast:false, pictures:false,
+    net, hosted:true, scripts:true, engine:'sealed',
+    scriptLimits:{memory:32*1024*1024,turnMs:500,scriptMs:1500,totalMs:10000,credit}, allowFast:false, pictures:false,
     encoding:cp437?'cp437':'utf8', blocks:cp437 || display?.color===16?'half':'quadrant',
     start:[
       ['Nightline / HTTPS only',[

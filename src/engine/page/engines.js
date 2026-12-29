@@ -68,12 +68,17 @@ function fast(memory) {
 }
 
 /** Keeps the next engine warm, so opening a page does not wait for one. */
-export function createEngines({kind = 'sealed',memory = 128*1024*1024} = {}) {
-  let spare, mode = kind === 'fast' && fastAvailable() ? 'fast' : 'sealed', closed = false;
+export function createEngines({single = false,kind = 'sealed',memory = 128*1024*1024} = {}) {
+  let current, spare, mode = kind === 'fast' && fastAvailable() ? 'fast' : 'sealed', closed = false;
   const make = ()=>mode === 'fast' ? fast(memory) : sealed(memory);
   return {
     get kind() { return mode; },
     take() {
+      if (single) {
+        current?.end();
+        current = make();
+        return current;
+      }
       const engine = spare ?? make();
       spare = undefined;
       // Wait for the new page to settle before warming the next.
@@ -81,7 +86,7 @@ export function createEngines({kind = 'sealed',memory = 128*1024*1024} = {}) {
       return engine;
     },
     use(next) { next = next === 'fast' && fastAvailable() ? 'fast' : 'sealed'; if (next !== mode) { mode = next; spare?.end(); spare = undefined; } return mode; },
-    warm() { if (!spare && !closed) spare = make(); },
-    close() { closed = true; spare?.end(); spare = undefined; },
+    warm() { if (!single && !spare && !closed) spare = make(); },
+    close() { closed = true; current?.end(); spare?.end(); spare = undefined; },
   };
 }

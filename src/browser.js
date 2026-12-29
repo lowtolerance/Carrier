@@ -67,7 +67,7 @@ export function createBrowser(options = {}) {
   const schemes = options.schemes ?? {};
   const net = options.net ?? createNet({allowPrivate:options.allowPrivate,schemes});
   const decoder = createDecoder();
-  const engines = createEngines({kind:options.engine,memory:options.scriptLimits?.memory});
+  const engines = createEngines({single:!!options.scriptLimits?.credit,kind:options.engine,memory:options.scriptLimits?.memory});
   const tabs = [], visited = [];
   const stores = {local:new Map(),session:new Map()};
   let scripts = options.lockScripts ? false : options.scripts ?? true;
@@ -249,6 +249,11 @@ export function createBrowser(options = {}) {
       else if (n.attrs) for (const k in n.attrs) if (k.startsWith('on')) { any = true; break; }
     });
     if (!any) return;
+    const credit = options.scriptLimits?.credit;
+    if (credit && Atomics.load(credit,0) <= 0) {
+      say('Session script time used up. Continuing without scripts.');
+      return;
+    }
     const policy = scriptPolicy(policies.flat(),page.url);
     page.scriptUrls = [...new Set(urls)].filter(url=>policy.allows({url})).slice(0,60);
     // Each running page costs memory. Tabs further back rest until you return.

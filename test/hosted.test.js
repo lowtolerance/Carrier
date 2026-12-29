@@ -13,7 +13,7 @@ test('hosted policy applies to every hop and exhausts its request budget',()=>{
   assert.throws(()=>check(site,'GET'),/Session limit/);
 });
 
-test('hosted sessions have separate state and scripts stay off',async t=>{
+test('hosted sessions have separate state and sealed scripts can be disabled',async t=>{
   const one = createHosted({classic:true}), two = createHosted();
   const web = one.services.web;
   const a = createBrowser(web), b = createBrowser(two.services.web);
@@ -23,6 +23,8 @@ test('hosted sessions have separate state and scripts stay off',async t=>{
   assert.notEqual(web.net,two.services.web.net);
   await a.newTab('about:home');
   assert.equal(b.tabs.length,0);
+  assert.equal(a.scripts,true);
+  assert.equal(a.fast,false);
   await a.toggleScripts();
   assert.equal(a.scripts,false);
   for (const url of ['http://example.org','file:///tmp','gopher://example.org','https://127.0.0.1','https://[::1]'])
@@ -83,7 +85,55 @@ test('linked Carrier views stay inside the caller session and never fetch', asyn
       assert.equal(browser.page.url,'about:'+view);
       assert.equal(browser.page.internal,true);
       assert.equal(web.offerArticle,undefined);
-      assert.equal(browser.scripts,false);
+      assert.equal(browser.scripts,true);
     }
   }
+});
+
+test('hosted QuickJS shares time across tabs and blocks private requests',async t=>{
+  const h=createHosted(), web=h.services.web, b=createBrowser(web);
+  t.after(()=>{ b.close(); h.close(); });
+  const credit=web.scriptLimits.credit;
+  const load=web.net.load;
+  let code="fetch('https://127.0.0.1/').catch(()=>document.title='blocked')";
+  web.net.load=(address,options)=>new URL(address).hostname==='fixture.example'
+    ? Promise.resolve({url:new URL(address),type:'text/html',status:200,headers:{},
+        data:Buffer.from('<title>initial</title><script>'+code+'</script>')})
+    : load(address,options);
+  async function until(check) {
+    const end=Date.now()+6000;
+    while (!check() && Date.now()<end) await new Promise(r=>setTimeout(r,20));
+    assert.ok(check(),JSON.stringify(b.page.console));
+  }
+  await b.newTab('https://fixture.example/');
+  await until(()=>b.page.title==='blocked');
+  assert.equal(b.page.run.kind,'sealed');
+  assert.ok(Atomics.load(credit,0)<30000000);
+  await b.toggleFast();
+  assert.equal(b.fast,false);
+  b.page.run.stop();
+  Atomics.store(credit,0,300000);
+  code='while(true){}';
+  await b.newTab('https://fixture.example/loop');
+  await until(()=>!b.page.run.alive);
+  assert.ok(Atomics.load(credit,0)<=0);
+  code="document.title='unexpected'";
+  await b.newTab('https://fixture.example/next');
+  assert.equal(b.page.run,undefined);
+  const other=createHosted();
+  t.after(()=>other.close());
+  assert.equal(other.services.web.scriptLimits.credit[0],30000000);
+});
+
+test('hosted heap rejects allocations beyond its limit and browsing survives',async t=>{
+  const h=createHosted(), web=h.services.web, b=createBrowser(web);
+  t.after(()=>{ b.close(); h.close(); });
+  web.net.load=async address=>({url:new URL(address),type:'text/html',status:200,headers:{},
+    data:Buffer.from("<title>waiting</title><script>try{new ArrayBuffer(40*1024*1024);document.title='allocated'}catch{document.title='limited'}</script>")});
+  await b.newTab('https://fixture.example/');
+  const end=Date.now()+6000;
+  while(b.page.title==='waiting' && Date.now()<end) await new Promise(r=>setTimeout(r,20));
+  assert.equal(b.page.title,'limited');
+  await b.newTab('about:home');
+  assert.ok(b.page.internal);
 });

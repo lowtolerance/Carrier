@@ -55,7 +55,7 @@ export async function createQuick({memory},{dom,html,css}) {
     },
     script:(code,url,ms)=>timed(ms,()=>{ const result = vm.evalCode(code,url,{type:'global'}); if (failed(result)) return false; result.value.dispose(); return true; }),
     async module(code,url,ms,guarded) {
-      return guarded(()=>timed(ms,()=>{
+      return guarded(allowed=>timed(allowed,()=>{
         const result = vm.evalCode(code,url,{type:'module'});
         if (failed(result)) return false;
         vm.callFunction(watch,vm.undefined,result.value).dispose();

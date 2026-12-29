@@ -161,3 +161,14 @@ can open `/carrier/directory`, `/carrier/help`, `/carrier/history` or
 links open the local directory. Links never specify an external URL, enable
 scripts, edit bookmarks or grant article transfer. Hosted history and bookmarks
 are local to the new session.
+
+### Nightline hosted JavaScript
+
+Hosted sessions start with sealed QuickJS enabled. J switches scripts off or on.
+One live page at a time gets a 32 MiB QuickJS heap. The worker and terminal
+use additional memory. Each session shares 30 seconds of measured engine
+execution across tabs, with 10 seconds per page, 1.5 seconds per script and
+500 ms per event. Interrupted turns can forfeit their remaining reservation.
+After exhaustion new pages still open with scripts off. Fast mode is unavailable.
+Only the hosted HTTPS GET adapter is exposed. The 300-request session quota,
+six concurrent requests, public addresses only and 2 MiB response cap still apply.
