@@ -256,7 +256,7 @@ export default async function carrier(ui) {
   }
   function Panel() {
     const {name,query,selected,filtered} = panel
-    const w = Math.min(66,ui.cols-2), h = Math.min(18,ui.rows), rows = h-4
+    const w = Math.min(66,ui.cols-2), h = Math.min(name === 'Actions' ? Math.max(18,panel.items.length+4) : 18,ui.rows), rows = h-4
     const item = filtered[selected]
     function move(e) {
       if (e.target !== 'filter') return
