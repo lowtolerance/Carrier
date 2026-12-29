@@ -10,11 +10,7 @@ import { articleCopy } from './article.js';
 import { createBrowser, findText } from './browser.js';
 import { paintPage, selectOptions } from './engine/layout.js';
 import { textContent } from './engine/html.js';
-const ink = { bar: rgb(19, 38, 56), deep: rgb(9, 20, 34), text: rgb(218, 232, 246), faint: rgb(141, 166, 191),
-    amber: rgb(255, 191, 105), teal: rgb(89, 226, 206), field: rgb(31, 55, 76), mark: rgb(255, 232, 147) };
-const theme = { base: { fg: ink.text, bg: ink.deep }, field: { fg: ink.text, bg: ink.field }, button: { fg: ink.teal, bg: ink.deep },
-    focus: { fg: ink.deep, bg: ink.teal }, placeholder: {}, box: { fg: ink.teal, bg: ink.bar },
-    title: { fg: ink.teal, at: BOLD }, selected: { fg: ink.deep, bg: ink.amber } };
+import { tier } from './chrome.js';
 const LETTERS = 'asdfghjklqwertyuiopzxcvbnm';
 const TYPED = new Set(['text', 'search', 'email', 'url', 'tel', 'password', 'number', 'date', 'time', 'datetime-local', 'month', 'week', 'color', 'textarea']);
 /**
@@ -23,6 +19,14 @@ const TYPED = new Set(['text', 'search', 'email', 'url', 'tel', 'password', 'num
  * blocks, net} and services.preferences to keep bookmarks.
  */
 export default async function carrier(ui) {
+    const level = tier(ui.capabilities);
+    const ink = level === 0 ? { bar: 4, deep: 0, text: 15, faint: 7, amber: 6, teal: 3, field: 1, mark: 7 }
+        : level === 1 ? { bar: 24, deep: 233, text: 231, faint: 250, amber: 215, teal: 80, field: 237, mark: 222 }
+            : { bar: rgb(19, 38, 56), deep: rgb(9, 20, 34), text: rgb(218, 232, 246), faint: rgb(141, 166, 191),
+                amber: rgb(255, 191, 105), teal: level === 3 ? rgb(143, 255, 235) : rgb(89, 226, 206), field: rgb(31, 55, 76), mark: rgb(255, 232, 147) };
+    const theme = { base: { fg: ink.text, bg: ink.deep }, field: { fg: ink.text, bg: ink.field }, button: { fg: ink.teal, bg: ink.deep },
+        focus: { fg: ink.deep, bg: ink.teal }, placeholder: {}, box: { fg: ink.teal, bg: ink.bar },
+        title: { fg: ink.teal, at: BOLD }, selected: { fg: ink.deep, bg: ink.amber } };
     const supplied = ui.services.web ?? {}, caps = ui.capabilities;
     const encoding = caps?.encoding === 'cp437' ? 'cp437' : supplied.encoding ?? caps?.encoding ?? 'utf8';
     const blocks = encoding === 'cp437' || caps?.color === 16 ? 'half' : supplied.blocks;
