@@ -226,9 +226,10 @@ test('hosted E offers cached prose only and exits on acceptance',async t=>{
   }});
   t.after(()=>instance.close());
   const web = instance.services.web;
+  web.scripts = false; // Reader transfer requires a non-scripted document.
   let requests = 0;
   web.home = 'https://example.org/?key=secret';
-  web.net = {load:async url=>{
+  web.net = {...web.net,load:async url=>{
     requests++;
     return {url:new URL(url),type:'text/html',headers:{},status:200,data:Buffer.from(
       '<title>secret</title><nav>secret</nav><article><h1>Report</h1><p>Plain <a href="?key=secret">link</a>.'+

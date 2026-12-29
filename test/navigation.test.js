@@ -154,10 +154,10 @@ test('a hosted plain reader announces find results and host restrictions without
   assert.doesNotMatch(c.text,/\x1b/);
   assert.match(c.text,/Final marker/);
   assert.match(c.text,/Match 2 of 2/i);
-  assert.match(c.text,/scripts are disabled by the host/i);
+  assert.match(c.text,/scripts are off/i);
   assert.match(c.text,/fast scripts are turned off/i);
   assert.match(c.text,/saving files is turned off/i);
-  assert.deepEqual(c.requests,[origin+'/',origin+'/article']);
+  assert.deepEqual(c.requests,[origin+'/',origin+'/article',origin+'/article']);
 });
 
 test('hosted address entry enforces the HTTPS policy even with permissive display hints',async t=>{

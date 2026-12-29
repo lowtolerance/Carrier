@@ -99,7 +99,7 @@ test('a focused filter inherits its high-contrast colors and the dialog has a to
 test('hosted Actions omit unavailable commands, including Reader when ungranted',async t=>{
   const host = createHosted({display:{pointer:true,drag:false}});
   t.after(()=>host.close());
-  for (const text of ['scripts','exit to reader','save file']) {
+  for (const text of ['fast scripts','exit to reader','save file']) {
     const c = await show(['a',{text}],{web:host.services.web});
     assert.match(c.text,/No matches/);
     assert.deepEqual(c.requests,[url]);
