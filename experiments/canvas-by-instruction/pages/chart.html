@@ -6,7 +6,6 @@ let a = 50, b = 30; const row = n=>Array.from({length:n},(_,i)=>i), data = {labe
   {type:'bar',label:'Load',data:row(60).map(()=>10+Math.random()*15),backgroundColor:'#9ab8a0'}]};
 document.body.style.background = '#fff';
 const chart = new Chart(c,{type:'line',data,options:{responsive:false,animation:false,devicePixelRatio:1,scales:{y:{min:0,max:100}}}});
-c.style.display = 'inline'; // Carrier's layout loses a canvas that is a block
 let n0 = 60;
 play(n=>{
   if (n%6 === 0) { data.labels.push(String(n0++)); data.labels.shift(); const [p,q,r] = data.datasets.map(d=>d.data); p.push(a += Math.random()*8-4); q.push(b += Math.random()*6-3); r.push(10+Math.random()*15); p.shift(); q.shift(); r.shift(); }
