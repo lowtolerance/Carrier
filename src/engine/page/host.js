@@ -58,7 +58,7 @@ const token = s=>/^[\w!#$%&'*+.^`|~-]+$/.test(s);
  *   onGo(request)      it wants to be somewhere else
  *   onEvent(name, v)   say, here, move, submit, scroll, storage, stopped, ready, log
  */
-export function runPage({net,page,source,policy,viewport,agent,local,session,shows,limits = {},engines,decode,onPage,onCanvas,onVector,canvas,onGo,onEvent}) {
+export function runPage({net,page,source,policy,viewport,agent,local,session,shows,limits = {},engines,decode,onPage,onCanvas,onVector,canvas,frameGap,onGo,onEvent}) {
   const origin = new URL(page.url).origin, life = new AbortController(), requests = new Map(), waiting = new Map(), sources = new Map(), known = new Map();
   let serial = 0, dead = false, count = 0;
   const own = engines ? undefined : createEngines({memory:limits.memory}), engine = (engines ?? own).take(), lines = new Map();
@@ -246,7 +246,7 @@ export function runPage({net,page,source,policy,viewport,agent,local,session,sho
       // Shapes instead of pixels. Somebody has to draw them: the caller, or else we do.
       case 'vector':
         if (!value?.bytes) break;
-        if (onVector) { onVector(value.bytes); break; }
+        if (onVector) { onVector(value.bytes,{width:value.width,height:value.height,fresh:value.fresh}); break; }
         try { for (const {id,...image} of (await view)(value.bytes)) onCanvas?.(id,image); } catch (error) { onEvent('log',['error','A canvas could not be shown. '+error.message]); }
         break;
       case 'ws': try { socket(value); } catch { /* a malformed request */ } break;
@@ -267,7 +267,7 @@ export function runPage({net,page,source,policy,viewport,agent,local,session,sho
     }
   };
   engine.listen(m=>{ hear(m).catch(()=>{}); },error=>stop(error ? 'This page\'s scripts stopped: '+String(error.message).slice(0,200) : 'This page\'s script engine closed, most likely because it ran out of memory.'));
-  send({start:{source,boot:{url:page.url,viewport,agent,local,session,shows,cookie:net.cookies.readable(new URL(page.url)),inline:policy.inline},limits:{turnMs:3000,scriptMs:8000,totalMs:120000,frameMs:40,...limits,canvas}}});
+  send({start:{source,boot:{url:page.url,viewport,agent,local,session,shows,cookie:net.cookies.readable(new URL(page.url)),inline:policy.inline,frameGap},limits:{turnMs:3000,scriptMs:8000,totalMs:120000,frameMs:40,...limits,canvas}}});
 
   // Fetch what the markup already names, so scripts do not queue behind each other.
   for (const url of page.scriptUrls ?? []) script(url);

@@ -1,5 +1,5 @@
 // Runs each page twice in Carrier, once as pixels and once by instruction, and in Chromium if Playwright is there.
-// node measure.mjs [--idx1 path/to/Relay/indexed/index.mjs] [--out folder] [page ...]
+// node measure.mjs [--idx1 path/to/Relay/indexed/index.mjs] [--out folder] [--packets folder] [page ...]
 import {createServer} from 'node:http';
 import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
 import {deflateRawSync} from 'node:zlib';
@@ -11,7 +11,7 @@ import {createEngines} from '../../src/engine/page/engines.js';
 import {runPage} from '../../src/engine/page/host.js';
 import {encodePng,shrink} from '../../src/engine/page/raster.js';
 
-const {values:flags,positionals} = parseArgs({allowPositionals:true,options:{idx1:{type:'string'},out:{type:'string'}}});
+const {values:flags,positionals} = parseArgs({allowPositionals:true,options:{idx1:{type:'string'},out:{type:'string'},packets:{type:'string'}}});
 const names = positionals.length ? positionals : ['game','chart','particles','xor','fire'], FRAMES = 300, W = 640, H = 400, SKIP = 30;
 const need = createRequire(import.meta.url), here = name=>new URL('./pages/'+name,import.meta.url);
 const server = createServer((q,r)=>{
@@ -22,6 +22,7 @@ const server = createServer((q,r)=>{
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base = 'http://127.0.0.1:'+server.address().port+'/';
 const idx1 = flags.idx1 && await import(new URL(flags.idx1,'file://'+process.cwd()+'/'));
+if (flags.packets) mkdirSync(flags.packets,{recursive:true});
 if (flags.out) mkdirSync(flags.out,{recursive:true});
 
 // A page names its frame in its title, and that reaches us just before the drawing does.
@@ -75,6 +76,7 @@ const to8 = d=>{ const out = Buffer.alloc(64000); for (let i = 0; i < 64000; i++
 const results = {};
 for (const name of names) {
   const packets = await play(name,'vector'), frames = await play(name,'pixels'), check = n=>n%30 === 29, shots = await real?.shots(name,check);
+  if (flags.packets) writeFileSync(flags.packets+'/'+name+'.bin',Buffer.concat([...(packets.early ?? []),...packets.map(p=>p[1])].flatMap(p=>{ const n = Buffer.alloc(4); n.writeUInt32LE(p.length); return [n,p]; })));
   const player = new Player(), bytes = [], times = [], full = differ(), small = differ(), fullBytes = [], smallBytes = [], idxBytes = [], errors = [], ours = [];
   let total = 0, most = 0;
   for (const p of packets.early ?? []) { player.frame(p); total += p.length; }

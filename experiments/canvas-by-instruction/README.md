@@ -20,7 +20,8 @@ Yes. Ordinary canvas drawing gets 3 to 60 times smaller than IDX1, at four times
 | Pixels visibly off, worst frame | 0.04% | 0.1% | 0 | 0 | 0 |
 | Server, ms a frame, pixels before | 38 | 63 | 102 | 4 | 29 |
 | Server, ms a frame, by instruction | 1.4 | 4.3 | 106 | 2.3 | 11 |
-| Drawing at the client, ms | 35 | 57 | 118 | 1.4 | 23 |
+| Drawing at the client, ms, JavaScript | 35 | 57 | 118 | 1.4 | 23 |
+| Drawing at the client, ms, Relay | 4.8 | 6.6 | 9.1 | 1.0 | 4.1 |
 
 - **Packed differences** are what changed since the last frame, through Deflate with its 32 KB memory.
 - **Visibly off** means more than 24 of 255 in some channel. Words are left out of both pictures, because Carrier keeps them as words.
@@ -37,6 +38,17 @@ Yes. Ordinary canvas drawing gets 3 to 60 times smaller than IDX1, at four times
 - **XOR.** Raw pixels, one pattern, moving colors. Only the colors are sent.
 - **Fire.** Raw pixels with chance in every one. There is nothing to describe, so this is lossless pixels. IDX1 is smaller because it rounds colors.
 
+## See it live
+
+    npm install
+    node experiments/canvas-by-instruction/live.mjs --port 2323
+
+Connect [Relay's `experimental/vector1`](https://github.com/lowtolerance/Relay/blob/experimental/vector1/rbi/VECTOR1.md) to that port with **Raw TCP** and **TAF Auto**. A menu offers the five pages and **Bricks**, a game to play with the arrow keys and space. The last line counts pictures and bytes as they go, Base64 and framing included.
+
+Measured with Relay's own terminal code on the same computer: Bricks ran at 60 pictures a second on 2.4 KB a second, and the side-scroller at 60 on 5.2. Relay draws each picture in 1 to 9 ms. After a resize, which ends a picture, one request brought it back.
+
+It listens on this computer only, and needs no login. `--host` changes that.
+
 ## How it works
 
 `src/engine/page/vector.js` turns the page's list into calls that each say all they need. RBI's encoder compares them with the last frame's. Covered drawing is dropped.
@@ -47,10 +59,11 @@ Yes. Ordinary canvas drawing gets 3 to 60 times smaller than IDX1, at four times
 
 ## Limits
 
-- **Nothing draws this in a terminal yet.** Relay would need a native VECTOR1 renderer. Until then `canvas: 'vector'` has Carrier play its own packets, on the caller's thread, which costs more than pixels do. Leave it off on a board.
+- **Carrier's own screen does not use it yet.** The live host shows one canvas and nothing else of the page. The TAF release Carrier uses cannot send RBI, so with `canvas: 'vector'` Carrier plays its own packets, on the caller's thread, which costs more than pixels do. Leave it off on a board.
+- **A canvas that is never cleared runs at the server's speed**, since the server has to draw it too. Particles got 8 to 15 pictures a second.
 - Packets from the fast engine are checked before they are drawn, but not for how long they take to draw.
 - No shadows or filters, as before. No WebGL.
-- Carrier's frame rate has not changed. Pages are still told about 30 frames a second at most.
+- In Carrier, pages are still told about 30 frames a second at most. The live host allows 60.
 
 ## Run it
 

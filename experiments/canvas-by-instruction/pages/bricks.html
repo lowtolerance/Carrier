@@ -1,0 +1,31 @@
+<canvas id=c width=640 height=400></canvas><script>
+// To play: left and right, or A and D. Space serves.
+const x = c.getContext('2d'), held = new Set(), tones = ['#e8503a','#f0a040','#ffd840','#58b868','#3a80e8','#9a60d0'];
+addEventListener('keydown',e=>{ held.add(e.code); if (e.code === 'Space' && !ball.on) { ball.on = true; ball.b = -5; ball.a = 2.5; } }); addEventListener('keyup',e=>held.delete(e.code));
+let paddle = 280, bricks, sparks = [], score = 0, lives = 3, ball = {}; const serve = ()=>{ ball = {on:false,x:0,y:0,a:0,b:0}; };
+const build = ()=>{ bricks = []; for (let r = 0; r < 6; r++) for (let i = 0; i < 12; i++) bricks.push({x:20+i*50,y:50+r*20,c:tones[r]}); };
+build(); serve();
+let last = performance.now(), slow = 0;
+(function next() {
+  const now = performance.now(); let steps = Math.min(4,(now-last+slow)/16.7|0); slow = Math.min(50,now-last+slow-steps*16.7); last = now;
+  while (steps-- > 0) {
+    if (held.has('ArrowLeft') || held.has('KeyA')) paddle -= 8; if (held.has('ArrowRight') || held.has('KeyD')) paddle += 8; paddle = Math.max(0,Math.min(550,paddle));
+    if (!ball.on) { ball.x = paddle+45; ball.y = 362; }
+    else {
+      ball.x += ball.a; ball.y += ball.b;
+      if (ball.x < 7 || ball.x > 633) { ball.a = -ball.a; ball.x = Math.max(7,Math.min(633,ball.x)); } if (ball.y < 37) ball.b = Math.abs(ball.b);
+      if (ball.b > 0 && ball.y > 363 && ball.y < 378 && ball.x > paddle-6 && ball.x < paddle+96) { ball.b = -Math.min(8,Math.abs(ball.b)+.1); ball.a = (ball.x-paddle-45)/9; }
+      const hit = bricks.findIndex(b=>ball.x > b.x-7 && ball.x < b.x+55 && ball.y > b.y-7 && ball.y < b.y+23);
+      if (hit >= 0) { const [b] = bricks.splice(hit,1); ball.b = -ball.b; score += 10; for (let i = 0; i < 10; i++) sparks.push({x:b.x+24,y:b.y+8,a:Math.random()*6-3,b:Math.random()*4-3,l:25,c:b.c}); if (!bricks.length) { build(); serve(); } }
+      if (ball.y > 410) { if (!--lives) { lives = 3; score = 0; build(); } serve(); }
+    }
+    for (const p of sparks) { p.x += p.a; p.y += p.b; p.b += .2; p.l--; } sparks = sparks.filter(p=>p.l > 0);
+  }
+  const g = x.createLinearGradient(0,0,0,400); g.addColorStop(0,'#10142c'); g.addColorStop(1,'#2a1a40'); x.fillStyle = g; x.fillRect(0,0,640,400);
+  for (const b of bricks) { x.fillStyle = b.c; x.beginPath(); x.roundRect(b.x,b.y,48,16,4); x.fill(); }
+  for (const p of sparks) { x.globalAlpha = p.l/25; x.fillStyle = p.c; x.fillRect(p.x,p.y,4,4); } x.globalAlpha = 1;
+  x.fillStyle = '#e8ecff'; x.beginPath(); x.roundRect(paddle,370,90,10,5); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(ball.x,ball.y,7,0,7); x.fill();
+  x.font = '18px sans-serif'; x.textAlign = 'left'; x.fillText('SCORE '+score,16,24); x.textAlign = 'right'; x.fillText('LIVES '+lives,624,24); if (!ball.on) { x.textAlign = 'center'; x.fillText('SPACE TO SERVE',320,260); }
+  requestAnimationFrame(next);
+})();
+</script>

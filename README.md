@@ -45,7 +45,7 @@ Press `X` to switch at any time. The page then runs on V8, Node's own compiler, 
 
 ## Canvas by instruction
 
-Experimental. With `canvas: 'vector'` in the `web` service, a page's canvas leaves the script engine as shapes, paints and words in [RBI's VECTOR1](https://github.com/lowtolerance/RBI/blob/experimental/vector1/VECTOR1.md) instead of pixels. For now Carrier draws those packets itself, so the screen looks the same. Hosts that start pages with `runPage` can take the packets through `onVector`. [Measurements](experiments/canvas-by-instruction/README.md)
+Experimental. With `canvas: 'vector'` in the `web` service, a page's canvas leaves the script engine as shapes, paints and words in [RBI's VECTOR1](https://github.com/lowtolerance/RBI/blob/experimental/vector1/VECTOR1.md) instead of pixels. For now Carrier draws those packets itself, so the screen looks the same. A [live host](experiments/canvas-by-instruction/README.md#see-it-live) sends pages straight to Relay. Hosts that start pages with `runPage` can take the packets through `onVector`. [Measurements](experiments/canvas-by-instruction/README.md)
 
 ## What it does not do
 

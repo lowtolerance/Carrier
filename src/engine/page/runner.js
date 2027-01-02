@@ -36,7 +36,7 @@ function format([kind,locale,options,method,args]) {
  */
 export async function runPage({engine,link,boot,source,limits}) {
   const {tell} = link, timers = new Map(), pictures = new Map(), maps = {imports:{},scopes:{}};
-  let rest = 0, spent = 0, over = false, drew = false, cookies = boot.cookie ?? '';
+  let rest = 0, spent = 0, over = false, drew = false, fresh = true, cookies = boot.cookie ?? '';
 
   const byInstruction = limits.canvas === 'vector', make = byInstruction ? (await import('./vector.js')).createVector : createRaster;
   const raster = make({image:url=>{
@@ -144,7 +144,7 @@ export async function runPage({engine,link,boot,source,limits}) {
       }
       for (const v of after.splice(0)) tell('submit',v);
       if (drew) { drew = false; const list = enter('drawn'); if (list?.length) raster.run(list); drew = false; }
-      if (byInstruction) { const packet = raster.packet(id=>placed.has(id)); if (packet) tell('vector',{bytes:Uint8Array.from(packet)}); return; }
+      if (byInstruction) { const packet = raster.packet(id=>placed.has(id)); if (packet) (tell('vector',{...raster.size(id=>placed.has(id)),fresh,bytes:Uint8Array.from(packet)}),fresh = false); return; }
       for (const {bytes:data,...frame} of raster.frames(id=>placed.has(id))) tell('canvas',{...frame,bytes:data});
     };
     if (now) send(); else sending = setTimeout(send,limits.frameMs);
@@ -202,6 +202,7 @@ export async function runPage({engine,link,boot,source,limits}) {
 
   link.onMessage(({name,value,ask})=>{
     if (over) return;
+    if (name === 'again') { if (byInstruction) { raster.again(); fresh = true; show(true); } return; }
     if (name === 'cookies') { cookies = String(value); return; }
     const out = turn(name,value);
     if (name === 'line') tell('heard',value.id);

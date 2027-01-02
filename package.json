@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@lowtolerance/taf": "git+https://github.com/lowtolerance/TAF.git#fe1bf97a4618898ee10a2fe8b8a9a80b69aa7385",
-    "@lowtolerance/rbi": "git+https://github.com/lowtolerance/RBI.git#6f38e0b0d6c44f116d47e4cbd2cfa00f8c1b5931"
+    "@lowtolerance/rbi": "git+https://github.com/lowtolerance/RBI.git#9f6197a49e29f4457f2567b81a44310711aca061"
   },
   "devDependencies": {
     "chart.js": "4.6.5",

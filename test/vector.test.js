@@ -75,3 +75,17 @@ test('a canvas that is never cleared does not pile up work',()=>{
   a.read(1,0,0,40,40,q);
   assert.deepEqual(p,q);
 });
+
+test('a viewer that comes late gets the same picture, words and all',()=>{
+  const r = random(77), v = createVector({image}), first = new Player();
+  v.run(Object.entries(SIZES).map(([id,s])=>[+id,'size',...s]));
+  for (let n = 0; n < 40; n++) { v.run(scribble(r)); const p = v.packet(()=>true); if (p) first.frame(p); }
+  v.run([[1,'m',1,0,0,1,0,0],[1,'set','alpha',1],[1,'set','fill','#fff'],[1,'text','Here',10,10,false]]);
+  first.frame(v.packet(()=>true));
+  v.again();
+  const late = new Player();
+  late.frame(v.packet(()=>true));
+  for (const [id,s] of first.surfaces) { const o = late.surfaces.get(id); let sum = 0; s.data.forEach((c,i)=>{ sum += Math.abs(c*s.data[i|3]-o.data[i]*o.data[i|3])/255; }); assert.ok(sum/s.data.length < 1.2); assert.deepEqual(o.words.map(w=>w.text),s.words.map(w=>w.text)); }
+  for (let n = 0; n < 20; n++) { v.run(scribble(r)); const p = v.packet(()=>true); if (p) late.frame(p); }
+  assert.ok(late.surfaces.size === 3);
+});

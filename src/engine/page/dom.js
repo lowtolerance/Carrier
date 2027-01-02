@@ -768,7 +768,7 @@ const timers = new Map(), pending = new Map();
 let ticket = 0;
 const timer = (repeat,min = 0)=>(fn,ms = 0,...args)=>{ const id = ++ticket; timers.set(id,{fn,args,repeat,ms:Math.max(min,+ms || 0)}); call('timer',[id,Math.max(min,+ms || 0)]); return id; };
 const setTimeout = timer(false), setInterval = timer(true,20), clearTimeout = id=>{ timers.delete(+id); };
-const frame = timer(false,33), performance = Object.assign(Object.create(listening),{now:()=>call('now'),timeOrigin:Date.now(),mark(name) { return {name}; },measure(name) { return {name,duration:0}; },clearMarks() {},clearMeasures() {},getEntriesByType:()=>[],getEntriesByName:()=>[],getEntries:()=>[],timing:{navigationStart:Date.now()},navigation:{type:0},toJSON:()=>({})});
+const frame = timer(false,boot.frameGap ?? 33), performance = Object.assign(Object.create(listening),{now:()=>call('now'),timeOrigin:Date.now(),mark(name) { return {name}; },measure(name) { return {name,duration:0}; },clearMarks() {},clearMeasures() {},getEntriesByType:()=>[],getEntriesByName:()=>[],getEntries:()=>[],timing:{navigationStart:Date.now()},navigation:{type:0},toJSON:()=>({})});
 const queueMicrotask = fn=>{ Promise.resolve().then(()=>{ try { fn(); } catch (error) { report(error); } }); };
 
 class URLSearchParams {

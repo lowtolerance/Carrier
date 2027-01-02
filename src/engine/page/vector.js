@@ -36,8 +36,8 @@ function settle(path,now,free) {
 }
 
 export function createVector({image}) {
-  const canvases = new Map(), paints = new Map(), images = new Map(), encoder = new VectorEncoder();
-  let out = [], waiting = [], added = 0, forget = [], shownBefore = '';
+  const canvases = new Map(), paints = new Map(), images = new Map();
+  let encoder = new VectorEncoder(), out = [], waiting = [], added = 0, forget = [], shownBefore = '';
 
   function picture(url) {
     const p = image(url);
@@ -219,6 +219,18 @@ export function createVector({image}) {
       c.state = held;
     },
     png(id) { const c = canvases.get(id); if (!c || c.tainted) return c ? null : ''; catchUp(); return encodePng(c.pixels.data,c.w,c.h); },
+    /** The next packet starts a new stream, for a viewer that came late or lost its place. */
+    again() {
+      catchUp();
+      encoder = new VectorEncoder();
+      out = []; forget = []; shownBefore = undefined;
+      for (const [id,c] of canvases) {
+        out.push({kind:'size',surface:id,n:[c.w,c.h],covers:true},{kind:'put',surface:id,m:identity,n:[0,0,c.w,c.h],from:{slot:1,w:c.w,h:c.h,data:c.pixels.data.slice()},covers:true});
+        for (const w of c.pixels.words) out.push({kind:'text',surface:id,m:identity,at:[w.x,w.y],text:w.text,n:[w.size],color:w.color,style:{align:w.align,base:'middle'}});
+      }
+    },
+    /** How large the first canvas on view is. */
+    size(shown) { for (const [id,c] of canvases) if (shown(id)) return {width:c.w,height:c.h}; },
     /** One packet for everything drawn since the last, or nothing. */
     packet(shown) {
       const list = [...canvases.keys()].filter(shown), view = list.join();
