@@ -679,8 +679,8 @@ export function layoutPage(doc,options) {
     const isTable = s.display === 'table' || s.display === 'inline-table';
     if (!inlineish && !shrunk && !isTable) {
       const [pl,pr] = edges(s,w), room = bw;
-      if (s.width && s.width !== 'fit') { const n = cells(s.width,w)+(s.width.pct ? 0 : 0); if (n > 0) bw = Math.min(room,Math.max(n,Math.min(room,s.width.pct ? 1 : size(node).min))); }
-      else if (s.width === 'fit') bw = Math.min(room,Math.max(1,size(node).max));
+      if (s.width && s.width !== 'fit') { const n = cells(s.width,w)+(replaced(node) && !s.width.pct ? pl+pr : 0); if (n > 0) bw = Math.min(room,Math.max(n,Math.min(room,s.width.pct ? 1 : size(node).min))); }
+      else if (s.width === 'fit' || (replaced(node) && !s.width)) bw = Math.min(room,Math.max(1,size(node).max+(replaced(node) ? pl+pr : 0)));
       if (s.maxWidth && s.maxWidth !== 'fit') bw = Math.min(bw,Math.max(8,cells(s.maxWidth,w)+(s.maxWidth.pct ? 0 : pl+pr)));
       if (bw < room) {
         const free = room-bw, centered = node.parent?.style?.align === '-center';
@@ -735,7 +735,9 @@ export function layoutPage(doc,options) {
       ix += 2; iw = Math.max(1,iw-2);
     }
     const inside = apart || shrunk ? new Floats() : floats;
-    if (s.display.endsWith('flex') && !(s.flexDir ?? 'row').startsWith('column')) row(node,ix,iw,cur,link,s);
+    // A canvas, video or form control has no children to flow. It is the content.
+    if (replaced(node)) inline([node],ix,iw,cur,inside,link,node.parent);
+    else if (s.display.endsWith('flex') && !(s.flexDir ?? 'row').startsWith('column')) row(node,ix,iw,cur,link,s);
     else if (s.display.endsWith('grid') && (s.columns || s.areas)) grid(node,ix,iw,cur,link,s);
     else if (s.display === 'table-row' || ROWS.has(s.display)) flow(node,ix,iw,cur,inside,link);
     else flow(node,ix,iw,cur,inside,link);
