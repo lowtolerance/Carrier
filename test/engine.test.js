@@ -156,7 +156,7 @@ test('a canvas or control that is a block keeps its place',()=>{
     computeStyles(doc,[],env);
     const canvases = new Map(); walk(doc.root,n=>{ if (n.tag === 'canvas') canvases.set(n.id = 7,picture); });
     const page = layoutPage(doc,{width:80,env,canvases,scripted:true});
-    return {text:page.rows.map(r=>r.ch.join('').trimEnd()),spots:page.canvases,targets:page.targets};
+    return {text:page.rows.map(r=>r.ch.join('').trim()),spots:page.canvases,targets:page.targets};
   };
   for (const style of ['','display:block','display:block;box-sizing:border-box;width:160px;height:64px','display:flex','display:block;border:1px solid red']) {
     const {spots,targets} = draw(style);
