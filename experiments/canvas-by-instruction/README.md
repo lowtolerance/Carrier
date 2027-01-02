@@ -25,7 +25,7 @@ Yes. Ordinary canvas drawing gets 3 to 60 times smaller than IDX1, at four times
 - **Packed differences** are what changed since the last frame, through Deflate with its 32 KB memory.
 - **Visibly off** means more than 24 of 255 in some channel. Words are left out of both pictures, because Carrier keeps them as words.
 - Against Carrier's own rasterizer, at the 320 x 200 it shows, the error is at most 0.012%. So nearly all of the error against Chromium was there before.
-- Times are from one shared two-core machine and move by a third from run to run.
+- Times are from one shared 2-core machine and move by a third from run to run.
 
 **In a terminal today**, block characters at 100 x 50 take 101 KB a second for the game, 26 for the chart, 89 for the particles, 1,069 for XOR and 187 for the fire. That is a far coarser picture, so it is not in the table.
 
