@@ -257,7 +257,7 @@ export function createBrowser(options = {}) {
     page.scripted = true;
     page.console = [];
     page.styleKey = undefined;
-    page.run = runPage({net,page,source:page.source,policy,viewport:{width:w*8,height:h*16},agent:'Mozilla/5.0 (Linux; textmode) Carrier/0.1',limits:options.scriptLimits,shows:shows(page),engines,decode:(data,want)=>decoder.decode(data,want),
+    page.run = runPage({net,page,source:page.source,policy,viewport:{width:w*8,height:h*16},agent:'Mozilla/5.0 (Linux; textmode) Carrier/0.1',limits:options.scriptLimits,canvas:options.canvas,shows:shows(page),engines,decode:(data,want)=>decoder.decode(data,want),
       // A new frame goes straight onto the page. Only a new size moves things.
       onCanvas(id,image) {
         (page.canvases ??= new Map()).set(id,image);

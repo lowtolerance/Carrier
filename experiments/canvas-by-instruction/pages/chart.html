@@ -1,0 +1,15 @@
+<canvas id=c width=640 height=400></canvas><script src=common.js></script><script src=chart.js></script><script>
+// Chart.js, as it comes. Two lines and bars, with a new reading every 6 frames and a slow drift between.
+let a = 50, b = 30; const row = n=>Array.from({length:n},(_,i)=>i), data = {labels:row(60).map(String),datasets:[
+  {label:'Requests',data:row(60).map(()=>a += Math.random()*8-4),borderColor:'#3a80e8',backgroundColor:'rgba(58,128,232,.25)',fill:true,tension:.35,pointRadius:0},
+  {label:'Errors',data:row(60).map(()=>b += Math.random()*6-3),borderColor:'#e8503a',pointRadius:2,tension:0},
+  {type:'bar',label:'Load',data:row(60).map(()=>10+Math.random()*15),backgroundColor:'#9ab8a0'}]};
+document.body.style.background = '#fff';
+const chart = new Chart(c,{type:'line',data,options:{responsive:false,animation:false,devicePixelRatio:1,scales:{y:{min:0,max:100}}}});
+c.style.display = 'inline'; // Carrier's layout loses a canvas that is a block
+let n0 = 60;
+play(n=>{
+  if (n%6 === 0) { data.labels.push(String(n0++)); data.labels.shift(); const [p,q,r] = data.datasets.map(d=>d.data); p.push(a += Math.random()*8-4); q.push(b += Math.random()*6-3); r.push(10+Math.random()*15); p.shift(); q.shift(); r.shift(); }
+  else data.datasets[0].data[59] += .3;
+  chart.update('none');
+});</script>

@@ -43,6 +43,10 @@ Press `X` to switch at any time. The page then runs on V8, Node's own compiler, 
 
 **The trade-off is trust.** The sealed engine cannot name anything outside itself. The fast one is held in by its process: no files, no child processes, no environment variables, and no compiling code outside the page. Node 25 and newer also deny it the network on every system, and so does Linux with `unshare` on older versions. On Windows or macOS with Node 22 or 24, a page that broke out of V8 could still reach the network. Use it on your own computer. For a board, stay with the sealed engine unless you have weighed that. Hosts opt in with `allowFast: true`, or `engine: 'fast'` to start there.
 
+## Canvas by instruction
+
+Experimental. With `canvas: 'vector'` in the `web` service, a page's canvas leaves the script engine as shapes, paints and words in [RBI's VECTOR1](https://github.com/lowtolerance/RBI/blob/experimental/vector1/VECTOR1.md) instead of pixels. For now Carrier draws those packets itself, so the screen looks the same. Hosts that start pages with `runPage` can take the packets through `onVector`. [Measurements](experiments/canvas-by-instruction/README.md)
+
 ## What it does not do
 
 - Scripts have no WebGL, web workers, streaming responses or `crypto.subtle`. Canvas shadows and filters are ignored. Element sizes and positions are rough guesses, so pages that measure their own layout can misbehave. Expect some large sites to fail. Press `K` to see what a page's scripts reported.

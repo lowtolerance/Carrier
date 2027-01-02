@@ -1,0 +1,6 @@
+<canvas id=c width=640 height=400></canvas><script src=common.js></script><script>
+// Raw pixels where every one goes its own way: the old fire effect, at a quarter of the pixels, scaled up.
+const x = c.getContext('2d'), W = 320, H = 200, small = document.createElement('canvas'), s = small.getContext('2d'); small.width = W; small.height = H;
+const d = s.createImageData(W,H), heat = new Uint8Array(W*(H+1)).fill(255,W*H), px = new Uint32Array(d.data.buffer), color = Uint32Array.from({length:256},(_,i)=>(255<<24|Math.max(0,Math.min(255,(i-170)*3))<<16|Math.max(0,Math.min(255,(i-85)*3))<<8|Math.min(255,i*3))>>>0);
+play(()=>{ for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) { const r = Math.random()*3|0, from = heat[(y+1)*W+i]; heat[y*W+Math.max(0,Math.min(W-1,i+r-1))] = Math.max(0,from-(r&1)*3); } for (let i = 0; i < px.length; i++) px[i] = color[heat[i]]; s.putImageData(d,0,0); x.imageSmoothingEnabled = false; x.drawImage(small,0,0,640,400); });
+</script>

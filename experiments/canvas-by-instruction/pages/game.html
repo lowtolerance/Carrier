@@ -1,0 +1,24 @@
+<canvas id=c width=640 height=400></canvas><script src=common.js></script><script>
+// A side-scroller: sky, hills, turning coins, patrols, a jumping hero, sparks and a score.
+const x = c.getContext('2d'), sprite = document.createElement('canvas'), s = sprite.getContext('2d');
+sprite.width = 64; sprite.height = 32;
+for (let f = 0; f < 2; f++) { s.save(); s.translate(f*32,0); s.fillStyle = '#e8503a'; s.fillRect(8,2,16,6); s.fillStyle = '#ffd0a0'; s.fillRect(9,8,14,8); s.fillStyle = '#222'; s.fillRect(18,10,3,3); s.fillStyle = '#3a62e8'; s.fillRect(8,16,16,9); s.fillStyle = '#5a3018'; s.fillRect(f ? 6 : 10,25,6,6); s.fillRect(f ? 20 : 15,25,6,6); s.restore(); }
+const hills = (far,y,h)=>{ const p = new Path2D(); p.moveTo(0,400); for (let i = 0; i <= 64; i++) p.lineTo(i*40,y-h*Math.abs(Math.sin(i*far))); p.lineTo(2560,400); p.closePath(); return p; };
+const back = hills(.7,300,120), front = hills(1.3,330,60);
+let sparks = [], score = 0;
+play(n=>{
+  const cam = n*3, sky = x.createLinearGradient(0,0,0,400); sky.addColorStop(0,'#1b2a6b'); sky.addColorStop(1,'#f0a070');
+  x.fillStyle = sky; x.fillRect(0,0,640,400);
+  x.fillStyle = '#fff4c0'; x.beginPath(); x.arc(520-n*.05,80,30,0,Math.PI*2); x.fill();
+  x.save(); x.translate(-cam*.3%1000,0); x.fillStyle = '#4a4a80'; x.fill(back); x.restore();
+  x.save(); x.translate(-cam*.6%1500,0); x.fillStyle = '#34345c'; x.fill(front); x.restore();
+  x.fillStyle = '#2e7d3a'; for (let i = 0; i < 12; i++) { const at = i*64-cam%64; x.fillRect(at,350,62,50); }
+  for (let i = 0; i < 10; i++) { const at = ((i*90-cam)%900+900)%900-60; x.save(); x.translate(at,250+20*Math.sin(i)); x.scale(Math.cos(n*.1+i),1); x.fillStyle = '#ffd840'; x.strokeStyle = '#a07010'; x.lineWidth = 3; x.beginPath(); x.arc(0,0,11,0,Math.PI*2); x.fill(); x.stroke(); x.restore(); }
+  for (let i = 0; i < 4; i++) { const at = ((i*230-cam*1.4)%920+920)%920-60; x.fillStyle = '#b030a0'; x.beginPath(); x.ellipse(at,338,16,12+2*Math.sin(n*.3+i),0,0,Math.PI*2); x.fill(); x.fillStyle = '#fff'; x.fillRect(at-9,332,5,5); x.fillRect(at+2,332,5,5); }
+  const t = n%60, y = t < 40 ? 318-140*Math.sin(t/40*Math.PI) : 318;
+  x.imageSmoothingEnabled = false; x.drawImage(sprite,(n>>2&1)*32,0,32,32,180,y-16,48,48);
+  if (t === 40) { score += 50; for (let i = 0; i < 14; i++) sparks.push({x:204,y:348,a:Math.random()*5-2.5-3,b:-Math.random()*5,l:30}); }
+  sparks = sparks.filter(p=>p.l-- > 0);
+  for (const p of sparks) { p.x += p.a; p.y += p.b; p.b += .25; x.globalAlpha = p.l/30; x.fillStyle = '#fff0a0'; x.fillRect(p.x,p.y,4,4); } x.globalAlpha = 1;
+  x.fillStyle = '#fff'; x.font = '20px sans-serif'; x.fillText('SCORE '+score,16,30);
+});</script>

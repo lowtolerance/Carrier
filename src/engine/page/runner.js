@@ -38,7 +38,8 @@ export async function runPage({engine,link,boot,source,limits}) {
   const {tell} = link, timers = new Map(), pictures = new Map(), maps = {imports:{},scopes:{}};
   let rest = 0, spent = 0, over = false, drew = false, cookies = boot.cookie ?? '';
 
-  const raster = createRaster({image:url=>{
+  const byInstruction = limits.canvas === 'vector', make = byInstruction ? (await import('./vector.js')).createVector : createRaster;
+  const raster = make({image:url=>{
     const known = pictures.get(url);
     if (known) return known.data ? known : undefined;
     return undefined;
@@ -143,6 +144,7 @@ export async function runPage({engine,link,boot,source,limits}) {
       }
       for (const v of after.splice(0)) tell('submit',v);
       if (drew) { drew = false; const list = enter('drawn'); if (list?.length) raster.run(list); drew = false; }
+      if (byInstruction) { const packet = raster.packet(id=>placed.has(id)); if (packet) tell('vector',{bytes:Uint8Array.from(packet)}); return; }
       for (const {bytes:data,...frame} of raster.frames(id=>placed.has(id))) tell('canvas',{...frame,bytes:data});
     };
     if (now) send(); else sending = setTimeout(send,limits.frameMs);

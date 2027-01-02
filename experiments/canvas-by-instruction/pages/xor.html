@@ -1,0 +1,5 @@
+<canvas id=c width=640 height=400></canvas><script src=common.js></script><script>
+// Raw pixels, one pattern, colors on the move.
+const x = c.getContext('2d'), d = x.createImageData(640,400);
+play(n=>{ const p = d.data; for (let y = 0, o = 0; y < 400; y++) for (let i = 0; i < 640; i++, o += 4) { const v = (i^y)+n*2&255; p[o] = v; p[o+1] = v*2&255; p[o+2] = 255-v; p[o+3] = 255; } x.putImageData(d,0,0); });
+</script>

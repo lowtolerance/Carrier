@@ -285,7 +285,7 @@ for (const kind of ENGINES) test('sockets and event streams ('+kind+')',async t=
   assert.ok(seen.some(s=>s.url === '/feed'));
 });
 
-for (const kind of ENGINES) test('canvas drawing reaches the page and pixels can be read back ('+kind+')',async t=>{
+for (const kind of ENGINES) for (const canvas of ['pixels','vector']) test('canvas drawing reaches the page and pixels can be read back ('+kind+', '+canvas+')',async t=>{
   const other = await serve(t,{'/p.png':(q,r)=>{ r.setHeader('content-type','image/png'); r.end(dot); }}), mine = await serve(t,{'/p.png':(q,r)=>{ r.setHeader('content-type','image/png'); r.end(dot); }});
   const frames = [], {createDecoder} = await import('../src/engine/decoder.js'), decoder = createDecoder();
   t.after(()=>decoder.close());
@@ -299,7 +299,7 @@ for (const kind of ENGINES) test('canvas drawing reaches the page and pixels can
     const load = (u,cors)=>new Promise((y,n)=>{ const i = new Image(); if (cors) i.crossOrigin = ''; i.onload = ()=>y(i); i.onerror = ()=>n(new Error('no picture')); i.src = u; });
     const i = await load('/p.png'); x.drawImage(i,0,0,10,10); console.log(i.width,at(5,5),c.toDataURL().slice(0,22)); x.fillStyle = '#fff'; x.fillText('Hi there',20,12);
     await load('${other.base}/p.png',true).catch(e=>console.log(e.message)); const o = await load('${other.base}/p.png'); const k = document.createElement('canvas').getContext('2d'); k.drawImage(o,0,0); try { k.getImageData(0,0,1,1); console.log('LEAK'); } catch (e) { console.log(e.name); } x.drawImage(k.canvas,0,0,1,1); try { c.toDataURL(); console.log('LEAK'); } catch (e) { console.log(e.name); }
-    console.log('done'); })()</script>`,{url:mine.base+'/',kind,decode:(b,w)=>decoder.decode(b,w),onCanvas:(id,f)=>frames.push(f)});
+    console.log('done'); })()</script>`,{url:mine.base+'/',kind,canvas,decode:(b,w)=>decoder.decode(b,w),onCanvas:(id,f)=>frames.push(f)});
   assert.deepEqual(r.log.slice(0,5),['255,0,0,255 127,0,128,255 0,0,255,127 0,0,0,0','0,255,0,255 true','true','200,200,200,200 true','0,0,0,0'].map((v,i)=>i ? v : r.log[0]));
   assert.match(r.log[0],/^255,0,0,255 12[678],0,12[789],255 0,0,255,12[678] 0,0,0,0$/);
   assert.match(r.log[5],/^3 10,20,30,255 data:image\/png;base64,$/);
@@ -308,7 +308,7 @@ for (const kind of ENGINES) test('canvas drawing reaches the page and pixels can
   assert.deepEqual([last.width,last.height,last.words.map(w=>w.text)],[40,20,['Hi there']]);
 });
 
-test('a canvas game animates on screen and takes the keyboard',async t=>{
+for (const canvas of ['pixels','vector']) test('a canvas game animates on screen and takes the keyboard ('+canvas+')',async t=>{
   const {base} = await serve(t,{'/':`<canvas id=c width=320 height=160></canvas><script>const x = c.getContext('2d'); let n = 0, held = '';
     addEventListener('keydown',e=>{ held = e.code+e.keyCode; }); addEventListener('keyup',e=>{ held = 'up'+e.key; }); c.addEventListener('click',e=>{ held = 'at'+e.offsetX+','+e.offsetY; });
     (function f() { x.fillStyle = '#003'; x.fillRect(0,0,320,160); x.fillStyle = '#fff'; x.fillText('frame '+(n++ > 5 ? 'many' : 'few')+' '+held,10,20); requestAnimationFrame(f); })()</script>`});

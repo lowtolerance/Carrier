@@ -45,7 +45,10 @@ function fast(memory) {
   // Node reads the nearest package.json to learn that these files are modules.
   let home = dirname(folder);
   while (!existsSync(join(home,'package.json')) && dirname(home) !== home) home = dirname(home);
-  const args = [flag,'--allow-fs-read='+folder+'*','--allow-fs-read='+join(home,'package.json'),// Early releases stop looking at the first folder they may not read.
+  // The drawing format comes from a package next door.
+  let drawing = [];
+  try { const at = dirname(fileURLToPath(import.meta.resolve('@lowtolerance/rbi/vector'))); drawing = [...new Set([at,join(home,'node_modules','@lowtolerance','rbi')])].map(v=>'--allow-fs-read='+join(v,'*')); } catch { /* not installed, and not needed for pixels */ }
+  const args = [flag,...drawing,'--allow-fs-read='+folder+'*','--allow-fs-read='+join(home,'package.json'),// Early releases stop looking at the first folder they may not read.
     ...(flag === '--experimental-permission' && process.allowedNodeEnvironmentFlags.has('--experimental-default-type') ? ['--experimental-default-type=module'] : []),
     '--disallow-code-generation-from-strings','--experimental-vm-modules','--no-warnings','--no-addons','--max-old-space-size='+Math.max(96,Math.round(memory/1048576)),fileURLToPath(new URL('./fast.js',import.meta.url))];
   const [command,all] = isolate ? ['unshare',[...isolate,process.execPath,...args]] : [process.execPath,args];

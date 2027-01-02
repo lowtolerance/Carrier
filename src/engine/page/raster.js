@@ -203,6 +203,26 @@ class Surface {
   matrix() { const {m} = this.state, k = this.k; return k === 1 ? m : times([k,0,0,k,0,0],m); }
 }
 
+export function encodePng(data,cols,rows) {
+  const raw = Buffer.alloc(rows*(cols*4+1)), head = Buffer.alloc(13);
+  for (let y = 0; y < rows; y++) raw.set(data.subarray(y*cols*4,(y+1)*cols*4),y*(cols*4+1)+1);
+  const chunk = (type,data)=>{ const b = Buffer.alloc(12+data.length); b.writeUInt32BE(data.length); b.write(type,4,'latin1'); b.set(data,8); b.writeUInt32BE(crc32(b.subarray(4,8+data.length)),8+data.length); return b; };
+  head.writeUInt32BE(cols); head.writeUInt32BE(rows,4); head[8] = 8; head[9] = 6;
+  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',head),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]).toString('base64');
+}
+/** Small enough for a terminal. */
+export function shrink(from,w,h,want = 360) {
+  const n = Math.max(1,Math.ceil(Math.max(w/want,h/(want*.8)))), cols = Math.ceil(w/n), rows = Math.ceil(h/n);
+  let data = new Uint8Array(cols*rows*4);
+  if (n === 1) data.set(from);
+  else for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    let r = 0, g = 0, b = 0, a = 0, k = 0;
+    for (let j = y*n; j < Math.min(h,(y+1)*n); j++) for (let i = x*n; i < Math.min(w,(x+1)*n); i++) { const o = (j*w+i)*4, v = from[o+3]; r += from[o]*v; g += from[o+1]*v; b += from[o+2]*v; a += v; k++; }
+    if (a) { const o = (y*cols+x)*4; data[o] = r/a; data[o+1] = g/a; data[o+2] = b/a; data[o+3] = a/k; }
+  }
+  return {cols,rows,data};
+}
+
 export function createRaster({image}) {
   const surfaces = new Map(), paints = new Map();
   const surface = id=>surfaces.get(id);
@@ -414,11 +434,7 @@ export function createRaster({image}) {
     png(id) {
       const c = surface(id);
       if (!c || c.tainted) return c ? null : '';
-      const raw = Buffer.alloc(c.rows*(c.cols*4+1)), head = Buffer.alloc(13);
-      for (let y = 0; y < c.rows; y++) raw.set(c.data.subarray(y*c.cols*4,(y+1)*c.cols*4),y*(c.cols*4+1)+1);
-      const chunk = (type,data)=>{ const b = Buffer.alloc(12+data.length); b.writeUInt32BE(data.length); b.write(type,4,'latin1'); b.set(data,8); b.writeUInt32BE(crc32(b.subarray(4,8+data.length)),8+data.length); return b; };
-      head.writeUInt32BE(c.cols); head.writeUInt32BE(c.rows,4); head[8] = 8; head[9] = 6;
-      return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',head),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]).toString('base64');
+      return encodePng(c.data,c.cols,c.rows);
     },
     /** Canvases that changed, small enough for a terminal. shown says which are on the page. */
     frames(shown,want = 360) {
@@ -426,14 +442,7 @@ export function createRaster({image}) {
       for (const [id,c] of surfaces) {
         if (!c.dirty || !shown(id)) continue;
         c.dirty = false;
-        const n = Math.max(1,Math.ceil(Math.max(c.cols/want,c.rows/(want*.8)))), cols = Math.ceil(c.cols/n), rows = Math.ceil(c.rows/n);
-        let data = new Uint8Array(cols*rows*4);
-        if (n === 1) data.set(c.data);
-        else for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-          let r = 0, g = 0, b = 0, a = 0, k = 0;
-          for (let j = y*n; j < Math.min(c.rows,(y+1)*n); j++) for (let i = x*n; i < Math.min(c.cols,(x+1)*n); i++) { const o = (j*c.cols+i)*4, v = c.data[o+3]; r += c.data[o]*v; g += c.data[o+1]*v; b += c.data[o+2]*v; a += v; k++; }
-          if (a) { const o = (y*cols+x)*4; data[o] = r/a; data[o+1] = g/a; data[o+2] = b/a; data[o+3] = a/k; }
-        }
+        const {cols,rows,data} = shrink(c.data,c.cols,c.rows,want);
         out.push({id,width:c.w,height:c.h,cols,rows,words:c.words.slice(-1500),bytes:data});
       }
       return out;
