@@ -148,3 +148,26 @@ test('Gemini text becomes a page without letting markup through',()=>{
   assert.match(html,/href="&#47;a|href="\/a"/);
   assert.doesNotMatch(html,/<b>|<raw>/);
 });
+
+test('a canvas or control that is a block keeps its place',()=>{
+  const size = {width:160,height:64}, picture = {...size,cols:160,rows:64,words:[],data:new Uint8Array(160*64*4).fill(255)};
+  const draw = (style,before = 'above',after = 'below')=>{
+    const html = before+'<canvas width=160 height=64 style="'+style+'"></canvas>'+after, doc = parseHTML(html);
+    computeStyles(doc,[],env);
+    const canvases = new Map(); walk(doc.root,n=>{ if (n.tag === 'canvas') canvases.set(n.id = 7,picture); });
+    const page = layoutPage(doc,{width:80,env,canvases,scripted:true});
+    return {text:page.rows.map(r=>r.ch.join('').trimEnd()),spots:page.canvases,targets:page.targets};
+  };
+  for (const style of ['','display:block','display:block;box-sizing:border-box;width:160px;height:64px','display:flex','display:block;border:1px solid red']) {
+    const {spots,targets} = draw(style);
+    assert.deepEqual(spots.map(s=>[s.cw,s.ch]),[[20,4]],style);
+    assert.equal(targets.filter(t=>t.kind === 'canvas').length,1,style);
+  }
+  // On lines of its own.
+  const {text,spots:[spot]} = draw('display:block');
+  assert.equal(text[spot.y-1],'above');
+  assert.equal(text[spot.y+spot.ch],'below');
+  assert.equal(draw('display:block;margin:0 auto').spots[0].x,30);
+  assert.ok(lay('<form><input style="display:block" value=hello><button style="display:block">Go on</button></form>').has('hello'));
+  assert.ok(lay('<button style="display:block">Go on</button>').has('Go on'));
+});
